@@ -1,0 +1,48 @@
+## Interface: 16001
+## Title: Sinister Tempo
+## IconTexture: Interface\AddOns\SinisterTempo\Media\Badge.tga
+## Notes: Momentum. Every strike on time. PvE Rogue rotation advisor for WoW Forever. Use /stempo panel.
+## Version: 10.0.0
+## SavedVariablesPerCharacter: SinisterTempoDB
+
+Locale.lua
+Profiles.lua
+Settings.lua
+Priority.lua
+Horizon.lua
+Lifetime.lua
+Encounter.lua
+Learning.lua
+Confirmation.lua
+Forecast.lua
+Diagnostics.lua
+Precision.lua
+Optimizer.lua
+Scenarios.lua
+Tracking.lua
+Outcomes.lua
+Tactics.lua
+Engine.lua
+Fieldbook.lua
+Momentum.lua
+Instinct.lua
+HealCatalog.lua
+Rogue.lua
+Immunity.lua
+KeyHints.lua
+Training.lua
+Poison.lua
+Display.lua
+Practice.lua
+TimedPractice.lua
+Recap.lua
+Coach.lua
+Health.lua
+Minimap.lua
+Widgets.lua
+Scorecard.lua
+Studio.lua
+Panel.lua
+Quick.lua
+Reports.lua
+Main.lua

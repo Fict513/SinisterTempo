@@ -1,0 +1,17 @@
+<Bindings>
+  <Binding name="SINISTERTEMPO_BOSS" category="Sinister Tempo">
+    SinisterTempo_SelectPreset("boss")
+  </Binding>
+  <Binding name="SINISTERTEMPO_PACK" category="Sinister Tempo">
+    SinisterTempo_SelectPreset("pack")
+  </Binding>
+  <Binding name="SINISTERTEMPO_RESUME" category="Sinister Tempo">
+    SinisterTempo_SelectPreset("resume")
+  </Binding>
+  <Binding name="SINISTERTEMPO_HOLD" category="Sinister Tempo">
+    SinisterTempo_ToggleHold()
+  </Binding>
+  <Binding name="SINISTERTEMPO_PRACTICE" category="Sinister Tempo">
+    SinisterTempo_PracticeRespond()
+  </Binding>
+</Bindings>

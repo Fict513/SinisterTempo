@@ -1,0 +1,1034 @@
+local _, ns = ...
+local energy, combo = Enum.PowerType.Energy, Enum.PowerType.ComboPoints
+
+-- Ascending spell ranks in the Forever spellbook. Only emit a known rank.
+local ranks = {
+    strike   = {1752, 1757, 1758, 1759, 1760, 8621, 11293, 11294},
+    evis     = {2098, 6760, 6761, 6762, 8623, 8624, 11299, 11300, 31016},
+    slice    = {5171, 6774},
+    shank    = {1329283, 1329549},
+    backstab = {53, 2589, 2590, 2591, 8721, 11279, 11280, 11281, 25300},
+    ambush   = {8676, 8724, 8725, 11267, 11268, 11269},
+    garrote  = {703, 8631, 8632, 8633, 11289, 11290},
+    cheap    = {1833}, riposte = {14251}, blade = {13877}, rush = {13750}, cold = {14177},
+    kick     = {1766,1767,1768,1769},
+    evasion  = {5277},
+    gouge    = {1776,1777,8629,11285,11286},
+    sprint   = {2983,8696,11305},
+}
+
+-- Never interpret a potentially restricted value until both checks have passed.
+-- The only opaque data path is the direct transfer to native bars below.
+local function readable(v)
+    if not issecretvalue or issecretvalue(v) then return false end
+    return v == nil or (canaccessvalue and canaccessvalue(v))
+end
+
+local function inspectable(t)
+    return readable(t) and type(t) == "table" and canaccesstable and canaccesstable(t)
+end
+
+local function get(fn, ...)
+    if not fn then return nil end
+    local ok, value = pcall(fn, ...)
+    if ok and readable(value) then return value end
+    return nil
+end
+
+-- Only a successful query returning no cast confirms the player is idle.
+local function idle(fn)
+    if not fn then return nil end
+    local ok, name = pcall(fn, "player")
+    if not ok or not readable(name) then return nil end
+    return name == nil
+end
+
+local function number(v)
+    if readable(v) and type(v) == "number" then return v end
+    return nil
+end
+
+function ns.IsRogue()
+    if WOW_PROJECT_CAMELOT then
+        if WOW_PROJECT_ID ~= WOW_PROJECT_CAMELOT then return false end
+    else
+        local version, _, _, interface = GetBuildInfo()
+        if interface ~= 16001 or not version:match("^1%.60%.") then return false end
+    end
+    local _, class = UnitClass("player")
+    if not readable(class) or class == nil then return nil end
+    return class == "ROGUE"
+end
+
+ns.spellRanks=ranks
+local function knownRank(ids)
+    local trusted=true
+    for i = #ids, 1, -1 do
+        local base = ids[i]
+        local id = number(get(C_Spell.GetOverrideSpell, base, 0, true))
+        if id~=base then trusted=false end
+        if id and id > 0 and id ~= base and get(C_SpellBook.IsSpellKnown, id)==true then
+            return id, base, false
+        end
+        local learned=get(C_SpellBook.IsSpellKnown,base)
+        if learned==true then return base,base,trusted end
+        if learned~=false then trusted=false end
+    end
+    return nil,nil,trusted
+end
+
+-- Cache node locations, not active ranks. Never use uncommitted talent edits.
+local nodesFor,activeConfig
+local talentIDs={[1329284]="flash",[14165]="sliceTalent",[14128]="lethality",[13732]="efficient"}
+local function talentNodes(id)
+    if activeConfig==id and nodesFor then return nodesFor end
+    local cfg=get(C_Traits.GetConfigInfo,id)
+    if not inspectable(cfg) or not inspectable(cfg.treeIDs) then return end
+    local index={}
+    for _,tree in ipairs(cfg.treeIDs) do
+        local list=get(C_Traits.GetTreeNodes,number(tree))
+        if not inspectable(list) then return end
+        for _,raw in ipairs(list) do
+            local nodeID=number(raw)
+            local node=nodeID and get(C_Traits.GetNodeInfo,id,nodeID)
+            if inspectable(node) and inspectable(node.entryIDs) and #node.entryIDs==1 then
+                local entry=get(C_Traits.GetEntryInfo,id,number(node.entryIDs[1]))
+                local definition=inspectable(entry) and number(entry.definitionID)
+                local info=definition and get(C_Traits.GetDefinitionInfo,definition)
+                local key=inspectable(info) and talentIDs[number(info.spellID)]
+                if key then index[key]=nodeID end
+            end
+        end
+    end
+    activeConfig,nodesFor=id,index
+    return index
+end
+local function refreshShank(book)
+    book.flash,book.sliceTalent,book.lethality,book.efficient=nil,nil,nil,nil
+    book.sliceScale,book.critBonus,book.talentsPending=nil,nil,nil
+    if C_ClassTalents and C_Traits and not InCombatLockdown() then
+        local id=number(get(C_ClassTalents.GetActiveConfigID))
+        local index=id and talentNodes(id)
+        if index then
+            for key,nodeID in pairs(index) do
+                local node=get(C_Traits.GetNodeInfo,id,nodeID)
+                local r=inspectable(node) and number(node.activeRank)
+                if r and r>=0 and r<=5 and r%1==0 then book[key]=r end
+            end
+        end
+        -- Numeric rank scaling is only used when the live talent text
+        -- independently agrees. Base spell costs already include Efficient Strikes.
+        local function bonus(spell,rank,phrase,base)
+            if not rank or rank<=0 then return end
+            local v=get(C_Spell.GetSpellDescription,spell)
+            if type(v)~="string" or #v>512 or not v:lower():find(phrase,1,true) then return end
+            local pct=tonumber(v:match("(%d+)%%") or "")
+            if pct==rank*base and pct<=60 then return pct/100 end
+        end
+        book.sliceScale=1+(bonus(14165,book.sliceTalent,"duration",15) or 0)
+        book.critBonus=bonus(14128,book.lethality,"critical strike damage bonus",10)
+    elseif C_ClassTalents and C_Traits then book.talentsPending=true end
+    if not book.known.shank then return end
+    -- Reserve the maximum bonus when the live rank is unconfirmed.
+    local baseGain = book.order.shank == 1329283 and 10 or 20
+    book.shankGain = baseGain + 3 * (book.flash or 5)
+    book.shankMinGain = baseGain + 3 * (book.flash or 0)
+end
+
+function ns.RefreshTalents()
+    if ns.book then refreshShank(ns.book) end
+end
+
+local watched, watchedKick, requests = nil, nil, {}
+local retryDelays = { 0.5, 2 }
+
+local function requestData(id, request)
+    request.attempts = request.attempts + 1
+    request.pending = true
+    C_Spell.RequestLoadSpellData(id)
+end
+
+local function retryData(id, request)
+    local delay = retryDelays[request.attempts]
+    if not delay or request.timer or request.pending then return end
+    request.timer = C_Timer.NewTimer(delay, function()
+        request.timer = nil
+        if requests[id] == request then requestData(id, request) end
+    end)
+end
+
+function ns.SpellLoaded(id, success)
+    if not number(id) or not readable(success) then return false end
+    local request = requests[id]
+    if not request then return false end
+    request.pending = false
+    -- Even after the last failure, a late success can refresh the current ID.
+    if success == true then return true end
+    retryData(id, request)
+    return false
+end
+
+function ns.RefreshBook()
+    local book = { known = {}, labels = {}, icons = {}, order = {}, rankTrusted={}, sliceAuras = {} }
+    ns.book = book
+    if IsInInstance then
+        local ok,inside,kind=pcall(IsInInstance)
+        if ok and readable(inside) and inside==true and readable(kind) and (kind=="party" or kind=="raid") then
+            book.instance=kind
+        end
+    end
+    -- Retain the retry budget only while the same effective ID lacks data.
+    local previous = requests
+    requests = {}
+    if not (C_SpellBook and C_Spell and C_SpellBook.IsSpellKnown) then watched=nil return end
+    for key, ids in pairs(ranks) do
+        local id, base, trusted = knownRank(ids)
+        book.rankTrusted[key]=trusted
+        if id then
+            book.known[key] = id
+            book.order[key] = base
+            book.labels[key] = get(C_Spell.GetSpellName, id)
+            -- GetSpellTexture returns the effective file ID before the original.
+            -- A missing/invalid ID hides the suggestion until spell data loads.
+            local fileID = number(get(C_Spell.GetSpellTexture, id))
+            if fileID and fileID>0 then book.icons[key] = fileID end
+            if (not book.icons[key] or not book.labels[key]) and C_Spell.RequestLoadSpellData then
+                local request = requests[id] or previous[id] or { attempts = 0 }
+                requests[id] = request
+                if request.attempts == 0 then
+                    requestData(id, request)
+                else
+                    -- A successful notification can precede the texture or name.
+                    retryData(id, request)
+                end
+            end
+        end
+    end
+    for id, request in pairs(previous) do
+        if not requests[id] and request.timer then request.timer:Cancel() end
+    end
+    -- The buff can use its own ID, its rank's ID, or the first rank's ID.
+    -- Deduplicate when refreshing the spellbook, outside the combat update loop.
+    if book.known.slice then
+        local ids = book.sliceAuras
+        ids[1] = book.known.slice
+        if book.order.slice ~= ids[1] then ids[2] = book.order.slice end
+        if ids[1] ~= 5171 and ids[2] ~= 5171 then ids[#ids+1] = 5171 end
+    end
+    book.boot = get(C_SpellBook.IsSpellKnown, 1329286)
+    refreshShank(book)
+    ns.RefreshWeapon(book)
+    local check = book.known.strike or book.known.backstab
+    if watched ~= check and C_Spell.EnableSpellRangeCheck then
+        if watched then pcall(C_Spell.EnableSpellRangeCheck, watched, false) end
+        if check then pcall(C_Spell.EnableSpellRangeCheck, check, true) end
+    end
+    watched = check
+    if watchedKick ~= book.known.kick and C_Spell.EnableSpellRangeCheck then
+        if watchedKick then pcall(C_Spell.EnableSpellRangeCheck, watchedKick, false) end
+        if book.known.kick then pcall(C_Spell.EnableSpellRangeCheck, book.known.kick, true) end
+    end
+    watchedKick = book.known.kick
+end
+
+local function mayReadPower(power)
+    return C_Secrets and get(C_Secrets.ShouldUnitPowerBeSecret, "player", power) == false
+end
+
+local function readSlice(now, ids)
+    if not (C_Secrets and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return end
+    local unknown = false
+    for _, id in ipairs(ids) do
+        if get(C_Secrets.ShouldSpellAuraBeSecret, id) ~= false then
+            unknown = true
+        else
+            local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
+            if not ok or not readable(aura) then
+                unknown = true
+            elseif aura ~= nil then
+                if not inspectable(aura) then return end
+                local expires = number(aura.expirationTime)
+                if not expires or expires <= 0 then return end
+                return math.max(0, expires - now),expires
+            end
+        end
+    end
+    if not unknown then return 0 end
+end
+
+-- SpellShared 71542 marks isEnabled and isActive NeverSecret, even where
+-- timestamps can be secret. Only public flags decide readiness. Optional
+-- historical durations need an independent affirmative access check.
+local function ready(id,key)
+    local cd = get(C_Spell.GetSpellCooldown, id)
+    if not inspectable(cd) or not readable(cd.isActive) or not readable(cd.isEnabled) then return end
+    if cd.isEnabled == false then return false end
+    if cd.isActive == true then ns.MeasureCooldown(key,id,cd) return false,cd.isEnabled==true end
+    if cd.isEnabled == true and cd.isActive == false then return true end
+end
+
+local function check(s, key, cooldown)
+    local id = s.known[key]
+    if not id then return end
+    if C_Spell.IsSpellUsable then
+        local ok, usable, low = pcall(C_Spell.IsSpellUsable, id)
+        if ok and readable(usable) then s.usable[key] = usable end
+        if ok and readable(low) then s.low[key] = low end
+    end
+    if cooldown and (s.usable[key] ~= false or s.low[key]) then
+        s.cooldownChecks=(s.cooldownChecks or 0)+1
+        local available,cooling=ready(id,key)
+        s.ready[key]=available
+        if key=="kick" and cooling then s.kickCooldown=true end
+    end
+end
+
+local function energyCost(id)
+    if not id then return end
+    local costs = get(C_Spell.GetSpellPowerCost, id)
+    if not inspectable(costs) then return end
+    for _, row in ipairs(costs) do
+        if inspectable(row) and number(row.type) == energy and readable(row.hasRequiredAura)
+            and (row.hasRequiredAura or number(row.requiredAuraID) == 0) then
+            -- The full cost can include optional resources.
+            return number(row.minCost)
+        end
+    end
+end
+
+-- Share a single filtered price between the decision, Wait hint and HUD.
+local function minimum(s,key)
+    if key=="kick" and s.kickCost then return s.kickCost end
+    if s.cost and (s.cost[key] or key=="slice" or (key=="evis" and s.checkedEvis)
+        or (s.checkedBuilders and (key=="strike" or key=="backstab"))) then return s.cost[key] end
+    if s.pricedKey~=key then
+        s.pricedKey,s.minimum=key,energyCost(s.known[key])
+    end
+    return s.minimum
+end
+
+function ns.MarkerCost(s,key,reason)
+    if not s.energy or s.energy<0 or not s.maximum or not (s.maximum>0 and s.maximum<math.huge)
+        or reason=="CONTROL" or reason=="RANGE" or reason=="GUIDE" or reason=="CONFIRM"
+        or reason=="SWITCH" or reason=="POOL" or reason=="SAVE" then return end
+    if reason=="WAIT" then return s.waitCost end
+    if reason=="PREPARE" then return s.kickCost end
+    if s.usable and s.usable[key] and s.known then
+        local cost=minimum(s,key)
+        if cost and cost<=s.energy then return cost end
+    end
+end
+
+function ns.BelowMinimum(s,key)
+    if not s.energy or s.energy<0 then return false end
+    local cost=minimum(s,key)
+    return cost and cost<math.huge and cost>s.energy
+end
+
+-- Only a reported shortage and a readable minimum can support an Energy hint.
+function ns.EnergyNeeded(s, key)
+    if not s.low[key] or not s.energy then return end
+    local cost=minimum(s,key)
+    if cost and cost<math.huge and s.energy>=0 and cost>s.energy then return math.ceil(cost-s.energy),cost end
+end
+
+-- The label and optional wake share one estimate. Never substitute a rate
+-- when this snapshot already tried to read regeneration and access failed.
+function ns.EnergyDelay(s,cost)
+    if not (cost and s.energy and s.energy>=0 and s.maximum and s.maximum<math.huge
+            and cost<=s.maximum and cost>s.energy) then return end
+    local rate=s.regen
+    if not rate and not s.regenChecked then rate=number(get(GetPowerRegen)) end
+    if rate and rate>0 and rate<math.huge then
+        local delay=ns.TickWait(s.model,cost-s.energy) or (cost-s.energy)/rate
+        if delay>0 and delay<math.huge then return delay end
+    end
+end
+
+function ns.ShortFight(cfg, book)
+    if cfg.preset == "boss" or cfg.preset == "pack" then return false end
+    return cfg.fight == "short" or (cfg.fight == "level" and (cfg.levelDirect or book.order.slice ~= 6774))
+end
+
+-- Health may be entirely opaque on Forever. Check the maximum predicate
+-- and both return values independently. Never estimate a hidden value.
+local function healthFraction(unit)
+    if not C_Secrets or get(C_Secrets.ShouldUnitHealthMaxBeSecret,unit)~=false then return end
+    local current=number(get(UnitHealth,unit,false))
+    if not current or not (current>0 and current<math.huge) then return end
+    local maximum=number(get(UnitHealthMax,unit))
+    if maximum and maximum>=current and maximum<math.huge then return current/maximum,current end
+end
+
+-- A target swap alone is not a kill. Retain only the brief opportunity
+-- following the observed death of an engaged non-player enemy.
+local engaged, chainUntil
+function ns.ResetEncounter(keepChain)
+    ns.ResetLifetime()
+    ns.DropObservation()
+    engaged=nil
+    if not keepChain then chainUntil=nil end
+end
+
+function ns.ObserveDefeat()
+    if engaged and get(UnitIsDeadOrGhost,"target")==true then
+        ns.FinishPull(GetTime())
+        ns.ResetEncounter(false)
+        chainUntil=GetTime()+8
+    end
+end
+
+local function levelBand(cfg,fraction)
+    if cfg.fight~="level" then return end
+    if fraction<=0.15 then return "dying" end
+    if cfg.levelDirect then return end
+    if fraction<=0.35 then return "short" end
+    local class=get(UnitClassification,"target")
+    if class=="elite" or class=="rareelite" or class=="worldboss" then return "long" end
+end
+
+local function creatureKey(environment)
+    local guid=get(UnitGUID,"target")
+    local id=type(guid)=="string" and guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    local level=id and number(get(UnitLevel,"player"))
+    if level and level>=1 and level<=100 and #id<16 then return id.."/"..level.."/"..environment end
+end
+
+function ns.LevelContext(cfg)
+    local auto=cfg.adaptive and cfg.fight~="short"
+    if cfg.preset~="normal" or (not auto and cfg.fight~="level") or get(UnitIsPlayer,"target")~=false then
+        ns.ResetEncounter(false)
+        return
+    end
+    local fraction,health=healthFraction("target")
+    if not fraction then ns.ResetEncounter(false) return end
+    local band=levelBand(cfg,fraction)
+    if not auto then return band,true end
+    local now=GetTime()
+    if chainUntil and now>=chainUntil then chainUntil=nil end
+    local seconds,expiry,typical,environment
+    if get(UnitAffectingCombat,"target")==true and get(UnitAffectingCombat,"player")==true then
+        engaged=true
+        local observed
+        seconds,expiry,observed=ns.SampleLifetime(now,fraction)
+        -- A forecast that asks the player to stop spending must expire
+        -- promptly if damage stops. Duplicate observations never extend it.
+        if seconds and seconds<=(chainUntil and 1.1 or 0.75) then
+            expiry=math.min(expiry,observed+math.max(0.2,seconds+0.10))
+            if now>=expiry then seconds,expiry=nil,nil end
+        end
+        environment=ns.Environment(ns.book.instance,get(UnitClassification,"target"),get(UnitIsBossMob,"target")==true)
+        local key=creatureKey(environment)
+        local untilTime
+        typical,untilTime=ns.BeginPull(key,now,fraction,seconds)
+        if untilTime and not seconds then expiry=untilTime end
+    else
+        ns.ResetEncounter(true)
+    end
+    local book=ns.book
+    if book.order.slice==6774 and not book.instance and not book.level and not (cfg.fight=="level" and cfg.levelDirect) then
+        book.level=number(get(UnitLevel,"player"))
+    end
+    local context,pace=ns.EncounterPlan(cfg,book,band,fraction,seconds,engaged and chainUntil)
+    local chain=engaged and chainUntil and cfg.fight=="level" or nil
+    if pace=="chain" or (chain and seconds and seconds<=4) then expiry=math.min(expiry or chainUntil,chainUntil) end
+    local lead=environment=="field" and ns.LongerNext(cfg) and 2 or ns.CooldownLead()
+    local hold,personal=ns.HoldBurst(cfg,environment,seconds,typical,lead)
+    return context,true,pace,expiry,seconds,typical,environment,chain,hold,health,personal
+end
+
+local usedDefense,watchGouge
+function ns.DefenseSuccess(id)
+    if not id or not ns.book then return end
+    local k=ns.book.known
+    if id==k.gouge then watchGouge=true end
+    if id==k.evasion or id==k.sprint or id==k.gouge then usedDefense=true end
+end
+
+function ns.ResetDefense(targetChange)
+    -- Keep the watch, never the previous target's aura. Every new target
+    -- is checked independently until this combat ends.
+    if not targetChange then usedDefense,watchGouge=nil,nil end
+end
+
+function ns.WatchGouge()
+    return watchGouge
+end
+
+function ns.Danger(cfg,targetLife)
+    if not cfg.survival or cfg.preset~="normal" or cfg.fight~="level" then return end
+    local k=ns.book.known
+    if not (k.evasion or k.gouge or k.sprint) or get(UnitAffectingCombat,"player")~=true then return end
+    local fraction=healthFraction("player")
+    local pressure,life,deadline
+    if cfg.adaptive then pressure,life,deadline=ns.Pressure(GetTime(),fraction) end
+    if not fraction then return end
+    if fraction<=0.15 then return 3 end
+    if cfg.adaptive and cfg.goal=="safe" and life and targetLife and life+.6<targetLife
+        and fraction<=.70 and life<=4.5 then
+        return life<=2 and 3.5 or 2.5,deadline,life
+    end
+    if life and targetLife and life+ns.ReactionFloor(cfg)<targetLife and fraction<=0.50 and life<=2.5 then
+        return life<=1.5 and 3.5 or 2.5,deadline,life
+    end
+    if fraction<=0.25 then return 2 end
+    if fraction<=0.35 then return 1 end
+    if k.evasion and pressure and fraction<=0.55 then return 0.75,pressure end
+    if k.evasion and life and fraction<=0.70 and life<=4 and targetLife and life+ns.ReactionFloor(cfg)<targetLife then
+        return 0.85,deadline,life
+    end
+    if fraction<=0.45 and k.evasion then return 0.5,nil,life end
+    return 0,nil,life
+end
+
+local function checkDefense(s,book)
+    local cfg=s.config
+    if not cfg.survival or cfg.preset~="normal" or cfg.fight~="level" then return end
+    local id=book.known.gouge
+    if watchGouge and id and C_Secrets and C_UnitAuras and get(C_Secrets.ShouldSpellAuraBeSecret,id)==false then
+        local aura=get(C_UnitAuras.GetUnitAuraBySpellID,"target",id)
+        if inspectable(aura) then
+            local expires=number(aura.expirationTime)
+            if expires and expires>0 and expires<math.huge then s.gougeEnd=expires end
+            s.controlled=not s.gougeEnd or s.gougeEnd>GetTime()
+        end
+    end
+    s.danger,s.pressure,s.playerLife=ns.Danger(cfg,s.lifetime)
+    if s.danger==0 then usedDefense=nil end
+    s.crowdCheck=s.danger==0.5 or nil
+    if s.crowdCheck and not ns.ExtraAttacker() then return end
+    -- Only one defensive suggestion per low-health episode after the
+    -- player acts. Do not immediately spend a second cooldown.
+    if not s.danger or s.danger==0 or usedDefense or s.controlled
+        or get(UnitIsPlayer,"target")~=false or get(UnitAffectingCombat,"target")~=true
+        or get(UnitIsUnit,"targettarget","player")~=true then return end
+    if s.melee==true and book.icons.evasion then
+        check(s,"evasion",true)
+        if s.ready.evasion and s.usable.evasion then s.defense="evasion" return end
+    end
+    if s.danger>=2 and s.melee==true and book.icons.gouge and s.energy
+        and not s.gougeBlocked and get(UnitIsBossMob,"target")~=true
+        and get(C_Spell.IsSpellInRange,id,"target")==true then
+        local class=get(UnitClassification,"target")
+        local cost=energyCost(id)
+        if (class=="normal" or class=="rare" or class=="trivial") and cost and cost>=0 and cost<=s.energy then
+            check(s,"gouge",true)
+            if s.ready.gouge and s.usable.gouge then s.defense="gouge" return end
+        end
+    end
+    if s.danger>=3 and book.icons.sprint then
+        check(s,"sprint",true)
+        if s.ready.sprint and s.usable.sprint then s.defense="sprint" end
+    end
+end
+
+function ns.ValidTarget()
+    local exists=get(UnitExists,"target")
+    if exists==false then return false,nil,"absent" end
+    if exists~=true then return false,"Target presence is unknown." end
+    local hostile=get(UnitCanAttack,"player","target")
+    if hostile==false then
+        if get(UnitIsDeadOrGhost,"target")==true then return false,nil,"dead" end
+        return false
+    end
+    if hostile~=true then return false,"Cannot confirm whether the target is attackable." end
+    local dead=get(UnitIsDeadOrGhost,"target")
+    if dead==true then return false,nil,"dead" end
+    if dead~=false then return false,"Target health state is unknown." end
+    local playerDead=get(UnitIsDeadOrGhost,"player")
+    if playerDead==true then return false,"Your character is dead." end
+    if playerDead~=false then return false,"Player health state is unknown." end
+    local mounted=get(IsMounted)
+    if mounted==true then return false,"Dismount to see combat advice." end
+    if mounted~=false then return false,"Mount state is unknown." end
+    return true
+end
+
+function ns.CastBar(value)
+    if readable(value) and ((type(value)=="number" and value>0) or
+       (type(value)=="string" and value~="")) then return value end
+end
+
+-- The seventh channel return and eighth cast return are notInterruptible
+-- in Forever 71542. Only an explicit public false permits the reminder.
+local function readCast(unit, fn, channel)
+    if not fn then return false,nil,"Target cast API is unavailable." end
+    local ok, name, _, _, started, ends, _, seventh, eighth, ninth, tenth, eleventh = pcall(fn,unit)
+    if not ok then return false,nil,"Target cast state is unknown." end
+    local spellID=ninth
+    if channel then spellID=eighth end
+    spellID=number(spellID)
+    if not readable(name) then
+        if not spellID or spellID<=0 then return false,nil,"Target cast state is unknown." end
+        name=nil
+    elseif not name then return nil end
+    local flag = eighth
+    if channel then flag = seventh end
+    if not readable(flag) or flag==nil then return false,nil,"Interruptibility is unknown." end
+    local bar=tenth
+    if channel then bar=eleventh end
+    return flag == false, number(ends), nil, name, spellID,number(started),channel,ns.CastBar(bar)
+end
+
+local healing=ns.IsHealingCast
+
+local function casting(unit)
+    local ok,ends,note,name,spellID,started,channel,bar=readCast(unit,UnitCastingInfo,false)
+    if ok==nil then return readCast(unit,UnitChannelInfo,true) end
+    return ok,ends,note,name,spellID,started,channel,bar
+end
+
+-- Compare only public data from this target's active cast. A delayed end
+-- time does not restart the response clock. No GUIDs enter the history.
+function ns.SameStart(previous,channel,eventBar)
+    if not previous or previous.channel~=channel then return false end
+    if previous.bar and eventBar then return previous.bar==eventBar end
+    local _,_,_,name,id,started,kind,bar=casting("target")
+    if kind~=channel then return false end
+    if previous.bar and bar then return previous.bar==bar end
+    if not started or previous.started~=started then return false end
+    if previous.id and id then return previous.id==id end
+    return name~=nil and previous.name==name
+end
+
+-- Retain public tokens only. Revisit active casts, never scan frames.
+local plates, candidates={},{}
+function ns.IsTrackedPlate(unit)
+    return readable(unit) and type(unit)=="string" and plates[unit]==true
+end
+
+-- A visible second attacker must be distinct, hostile and targeting the
+-- player. Merely counting nearby plates could include bystanders or CC.
+-- Confirm a public breakable control on a nearby NPC. This is a veto,
+-- never permission to attack another unit. Limit work on crowded pulls.
+local breaks={[118]=true,[12824]=true,[12825]=true,[12826]=true,[6770]=true,
+    [2070]=true,[11297]=true,[2094]=true,[1776]=true,[1777]=true,[8629]=true,[11285]=true,[11286]=true}
+local function vulnerable(unit)
+    if not C_UnitAuras or not C_Secrets then return end
+    local list=get(C_UnitAuras.GetUnitAuras,unit,"HARMFUL",12)
+    if not inspectable(list) then return end
+    for i=1,math.min(12,#list) do
+        local aura=list[i]
+        if inspectable(aura) then
+            local id=number(aura.spellId)
+            if id and breaks[id] and get(C_Secrets.ShouldSpellAuraBeSecret,id)==false then return true end
+        end
+    end
+end
+
+function ns.ExtraAttacker(inRangeID)
+    local checked,scanned,extra=0,0,nil
+    for unit in pairs(plates) do
+        checked=checked+1
+        if checked>12 then break end
+        if get(UnitIsUnit,unit,"target")==false and get(UnitExists,unit)==true
+            and get(UnitIsVisible,unit)==true and get(UnitIsPlayer,unit)==false
+            and get(UnitCanAttack,"player",unit)==true and get(UnitIsDeadOrGhost,unit)==false
+            and (not inRangeID or get(C_Spell.IsSpellInRange,inRangeID,unit)==true) then
+            if inRangeID and scanned<3 then
+                scanned=scanned+1
+                if vulnerable(unit) then return nil,true end
+            end
+            if get(UnitAffectingCombat,unit)==true and get(UnitIsUnit,unit.."target","player")==true then
+                if not inRangeID then return true end
+                extra=true
+            end
+        end
+    end
+    return extra
+end
+
+function ns.PlateEvent(event,unit)
+    if event=="PLAYER_LEAVING_WORLD" then plates,candidates={},{} return end
+    if not readable(unit) or type(unit)~="string" or not unit:match("^nameplate%d+$") then return false end
+    if event=="NAME_PLATE_UNIT_REMOVED" then
+        plates[unit],candidates[unit]=nil,nil
+    elseif event=="NAME_PLATE_UNIT_ADDED" then
+        plates[unit],candidates[unit]=true,true
+    elseif plates[unit] then candidates[unit]=true
+    else return false end
+    return true
+end
+
+function ns.RecheckPlates()
+    for unit in pairs(plates) do candidates[unit]=true end
+end
+
+-- A repeated reading of the same shortage must neither restart the wait
+-- nor count the elapsed part against a short cast a second time.
+ns.energyGrace=0.02
+function ns.RescaleWake(at,oldDelay,newDelay,now)
+    local remaining=at-now-ns.energyGrace
+    if remaining>0 and oldDelay~=newDelay then
+        return now+remaining/oldDelay*newDelay+ns.energyGrace
+    end
+    return at
+end
+
+local function forecastKick(s,previous,now)
+    if not s.kickDelay then return end
+    if previous and previous.kickWake and previous.kickDelay and s.known==previous.known
+        and s.energy==previous.energy and s.maximum==previous.maximum and s.kickCost==previous.kickCost then
+        s.kickWake=ns.RescaleWake(previous.kickWake,previous.kickDelay,s.kickDelay,now)
+        s.kickEarly=previous.kickEarly
+        s.switchForecast=previous.switchForecast
+    else
+        s.kickWake=now+s.kickDelay+ns.energyGrace
+    end
+    if s.kickWake>now then s.kickRemaining=math.max(0,s.kickWake-now-ns.energyGrace) end
+end
+
+local function nearbyHeal(s,id,previous)
+    local now,best,score=GetTime()
+    local cutoff=now+(s.kickMargin or s.config.margin)+ns.switchTime+(s.kickRemaining or s.kickDelay or 0)+1e-6
+    for unit in pairs(candidates) do
+        local ok,ends,_,name,spell=casting(unit)
+        if not ok or not ends or ends/1000<=now or not healing(name,spell) then
+            candidates[unit]=nil
+        elseif ends/1000>cutoff
+            and get(UnitExists,unit)==true and (s.switchOnly or get(UnitIsUnit,unit,"target")==false)
+            and get(UnitIsVisible,unit)==true and get(UnitIsPlayer,unit)==false
+            and get(UnitCanAttack,"player",unit)==true and get(UnitIsDeadOrGhost,unit)==false
+            and get(UnitAffectingCombat,unit)==true and get(C_Spell.IsSpellInRange,id,unit)==true then
+            local blocked=ns.Immunity(unit)
+            if not (blocked and blocked.kick) then
+                -- Prefer the earliest viable heal. Avoid bouncing the label
+                -- for small timing corrections, never extend the cutoff.
+                local priority=ends-(unit==previous and 120 or 0)
+                if not best or priority<score or (priority==score and (unit==previous or (best~=previous and unit<best))) then
+                    local caster=get(UnitName,unit)
+                    if type(caster)=="string" and caster~="" then
+                        best,score=unit,priority
+                        s.switchEnd,s.switchLeft,s.switchName,s.switchUnit=ends/1000,ends/1000-now,caster,unit
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function checkKick(s, id)
+    if get(UnitAffectingCombat,"player")~=true then return end
+    s.kickMargin=ns.ReactionFloor(s.config)
+    s.inspectPlates=s.config.kickHeals and next(candidates)~=nil
+    if s.inspectPlates then check(s,"kick",true) end
+    if s.kickBlocked or get(UnitAffectingCombat,"target")~=true then return end
+    local canInterrupt, ends, note, name, spellID,started,channel,bar = casting("target")
+    s.kickNote=note
+    if canInterrupt then
+        -- Cast validity is independent of the optional countdown and forecast.
+        if ends and ends/1000<=GetTime() then return end
+        local inRange=get(C_Spell.IsSpellInRange,id,"target")
+        if inRange==nil then s.kickNote="Kick range is unknown." end
+        if inRange~=true then return end
+        if not ends and s.config.timers then s.kickNote="Cast end time is unknown." end
+        s.interruptible = true
+        s.castIdentity={started=started,channel=channel,bar=bar,id=spellID,name=name}
+        s.healing=s.config.kickHeals and healing(name,spellID)
+        s.dangerCast=s.config.adaptive and ((spellID and ns.db.dangerIDs[spellID]) or ns.ControlCast(name,spellID))
+        if ends then s.castEnd=ends/1000 end
+        if not s.inspectPlates then check(s, "kick", true) end
+        if s.healing then
+            if s.kickCooldown then s.healLimit="cooldown"
+            elseif s.ready.kick and s.usable.kick==false and s.low.kick==true then
+                s.healLimit="energy"
+            end
+        end
+    end
+end
+
+-- A miss prompts a fresh snapshot. No spell or caster is inferred.
+function ns.MissedAttack(unit,kind)
+    return ns.IsTargetUnit(unit) and readable(kind)
+        and (kind=="MISS" or kind=="DODGE" or kind=="PARRY" or kind=="IMMUNE")
+end
+
+function ns.IsTargetUnit(unit)
+    return readable(unit) and unit=="target"
+end
+
+function ns.IsPlayerUnit(unit)
+    return readable(unit) and unit=="player"
+end
+
+function ns.PlayerSuccess(unit,id)
+    if readable(unit) and unit=="player" then return number(id) end
+end
+
+local function finishKick(s,previousSwitch,previousKick,planning)
+    if planning and s.regen and s.regen>0 then
+        s.kickCost=s.kickCost or energyCost(s.known.kick)
+        s.kickDelay=ns.EnergyDelay(s,s.kickCost)
+        forecastKick(s,previousKick,GetTime())
+        if s.castEnd then s.castLeft=s.castEnd-GetTime() end
+    end
+    if s.inspectPlates and s.ready.kick and (s.usable.kick or s.kickDelay) then
+        nearbyHeal(s,s.known.kick,previousSwitch)
+    end
+end
+
+function ns.Snapshot(previousSwitch,previousKick)
+    local cfg, book = ns.RotationConfig(), ns.book
+    local k = book.known
+    local s = {config=cfg, known=k, usable={}, ready={}, low={}, boot=book.boot, hasDagger=book.hasDagger,
+               shankGain=book.shankGain, shankMinGain=book.shankMinGain, short=ns.ShortFight(cfg, book)}
+    local missing
+    s.valid,s.pause,missing=ns.ValidTarget()
+    if not s.valid then
+        if missing=="dead" then ns.ObserveDefeat() end
+        ns.ResetEncounter(missing=="dead" or missing=="absent")
+        -- A confirmed empty or dead target permits exactly one kind of
+        -- advice. No player damage or target cast is evaluated in this gap.
+        if not (missing and cfg.kickHeals and cfg.kick and k.kick and book.icons.kick
+                and next(candidates) and InCombatLockdown() and get(UnitAffectingCombat,"player")==true
+                and get(UnitIsDeadOrGhost,"player")==false and get(IsMounted)==false) then return s end
+        s.switchOnly=true
+    end
+    if not C_Spell or not C_SpellBook or not C_SpellBook.IsSpellKnown then
+        s.pause="Spellbook data is unavailable."
+        s.busy=true
+        return s
+    end
+    local record=s.valid and ns.Immunity("target")
+    if record then
+        s.stunBlocked,s.bleedBlocked=record.stun,record.bleed
+        s.kickBlocked,s.gougeBlocked=record.kick,record.gouge
+    end
+    s.stealth = get(IsStealthed)
+    if s.stealth == nil then
+        s.pause="Stealth state is unknown."
+    else
+        local free=idle(UnitCastingInfo)
+        if free==nil then s.pause="Player cast state is unknown."
+        elseif not free then s.pause="Waiting for your cast to finish."
+        else
+            free=idle(UnitChannelInfo)
+            if free==nil then s.pause="Player channel state is unknown."
+            elseif not free then s.pause="Waiting for your channel to finish." end
+        end
+    end
+    if s.pause then s.busy=true return s end
+    if s.switchOnly then
+        if s.stealth then return s end
+        s.inspectPlates=true
+        check(s,"kick",true)
+    elseif not s.stealth then
+        s.context,s.targetHealthRead,s.pace,s.planExpiry,s.lifetime,s.typical,s.environment,s.chain,s.holdBurst,s.targetHP,s.personalHold=ns.LevelContext(cfg)
+        if cfg.fight=="level" and cfg.preset=="normal" and cfg.adaptive and cfg.opener~="builder"
+            and (k.cheap or k.ambush or k.garrote) and not InCombatLockdown()
+            and get(UnitAffectingCombat,"player")==false and get(UnitAffectingCombat,"target")==false
+            and get(UnitIsPlayer,"target")==false then s.prepull=true end
+        s.flash=book.flash
+        if s.context then
+            s.baseShort=s.short
+            s.short=s.context~="long" or not k.slice
+        end
+    end
+    if not s.switchOnly then
+        if watched then s.melee = get(C_Spell.IsSpellInRange, watched, "target") end
+        if cfg.kick and k.kick and book.icons.kick and not s.stealth then checkKick(s,k.kick) end
+        if s.melee == false and not s.interruptible and not s.inspectPlates then
+            if not s.stealth then checkDefense(s,book) end
+            return s
+        end
+        check(s, "strike")
+        if book.hasDagger~=false and (cfg.dagger or not k.strike) then check(s, "backstab") end
+    end
+    if mayReadPower(energy) then s.energy = number(get(UnitPower, "player", energy)) end
+    -- Stealth can also need a one-shot Energy check. Validate capacity
+    -- before the opener path skips combo points and all non-opener spells.
+    if s.energy then s.maximum = number(get(UnitPowerMax, "player", energy)) end
+    -- The usability event can trail a debit. A public minimum may veto a
+    -- ready flag, but a price alone can never make an ability usable.
+    if s.energy and s.energy>=0 and s.ready.kick and s.usable.kick then
+        s.kickCost=energyCost(k.kick)
+        if s.kickCost and s.kickCost<math.huge and s.kickCost>s.energy then
+            s.usable.kick,s.low.kick=false,true
+            if s.healing then s.healLimit="energy" end
+        end
+    end
+    local planningKick=cfg.kickPredict and (s.inspectPlates or ((not cfg.kickHeals or s.healing or s.dangerCast) and s.castEnd and s.interruptible)) and s.ready.kick
+        and s.usable.kick==false and s.low.kick and s.energy and s.maximum
+    if s.switchOnly then
+        if planningKick then s.regenChecked,s.regen=true,number(get(GetPowerRegen)) end
+        finishKick(s,previousSwitch,previousKick,planningKick)
+        return s
+    end
+    if s.stealth then
+        s.bossTarget=get(UnitIsBossMob,"target")==true
+        if get(UnitIsPlayer,"target")==false and cfg.adaptive then
+            local kind=ns.Environment(book.instance,get(UnitClassification,"target"),s.bossTarget)
+            local key=creatureKey(kind)
+            s.openerKey=key
+            s.earlyThreat=ns.OpeningHistory(key)
+            ns.SelectOpener(s,key)
+        end
+        for _,key in ipairs(ns.OpenerOrder(s)) do
+            if ns.OpenerAllowed(s,key) and book.icons[key] then
+                check(s,key,true)
+                if s.ready[key] and (s.usable[key] or s.low[key]) then break end
+            end
+        end
+        return s
+    end
+
+    checkDefense(s,book)
+    if mayReadPower(combo) then s.cp = number(get(GetComboPoints, "player", "target")) end
+    if k.slice and not s.short then
+        s.sliceLeft,s.sliceExpires = readSlice(GetTime(), book.sliceAuras)
+        check(s, "slice")
+    end
+    check(s, "evis")
+    check(s, "riposte", true)
+    if s.energy or cfg.assist then check(s, "shank", true) end
+    if s.context~="dying" and not s.holdBurst then
+        if ns.BladeAllowed(cfg) then check(s, "blade", true) end
+        if cfg.burst and cfg.rush then check(s, "rush", true) end
+        if cfg.burst and cfg.cold then check(s, "cold", true) end
+    end
+    local maintaining = s.sliceLeft and s.sliceLeft > 0
+    local finish = s.cp and k.evis and ns.FinishAt(s)
+    if s.context=="dying" and finish and s.cp>=finish and s.usable.evis and ns.BelowMinimum(s,"evis") then
+        s.usable.evis,s.low.evis=false,true
+    end
+    local shortWait = (s.short or not k.slice) and finish and s.cp >= finish and s.low.evis
+    local shortBuild=(s.short or not k.slice) and cfg.strategy=="finish" and finish
+        and s.cp and (s.cp==finish-1 or s.cp==finish-2) and (s.usable.evis or s.low.evis) and s.maximum and ns.Builder(s)
+    local parryBuilder=s.context=="dying" and finish and s.cp<finish and s.melee==true
+        and s.ready.riposte and s.usable.riposte and ns.Builder(s)
+    if parryBuilder and not (s.usable[parryBuilder]==false and s.low[parryBuilder]) then parryBuilder=nil end
+    if s.pace=="closing" and s.cp and s.energy and s.maximum and s.melee==true then
+        local builder=ns.Builder(s)
+        if builder then s.closeCost=energyCost(k[builder]) end
+        if builder=="backstab" and k.strike then s.directCost=energyCost(k.strike) end
+        if s.cp>0 and k.evis then s.closeSpend=energyCost(k.evis) end
+    end
+    if s.energy and (s.closeCost or s.closeSpend or planningKick or maintaining or s.ready.shank or shortWait or shortBuild or parryBuilder or s.ready.rush) then
+        s.regenChecked=true
+        s.regen = number(get(GetPowerRegen))
+    end
+    finishKick(s,previousSwitch,previousKick,planningKick)
+    if parryBuilder and s.regen and s.regen>0 then
+        local builderCost=energyCost(k[parryBuilder])
+        s.cost={[parryBuilder]=builderCost}
+        s.checkedBuilders=true
+        s.builderDelay=ns.EnergyDelay(s,builderCost)
+        if s.builderDelay and get(C_Spell.IsSpellInRange,k.riposte,"target")==true then
+            s.cost.riposte=energyCost(k.riposte)
+        end
+    elseif shortBuild and s.regen and s.regen>0 then
+        s.checkedBuilders,s.checkedEvis=true,true
+        s.cost={evis=energyCost(k.evis),[shortBuild]=energyCost(k[shortBuild])}
+        if shortBuild=="backstab" and k.strike then s.cost.strike=energyCost(k.strike) end
+    elseif shortWait and s.regen and s.regen > 0 then
+        s.cost = {evis=minimum(s,"evis")}
+        s.checkedEvis = true
+    elseif maintaining and s.regen and s.regen > 0 then
+        local builder = ns.Builder(s)
+        s.cost = {slice=energyCost(k.slice)}
+        -- During the final reserve, only a fully funded spare builder
+        -- can affect the decision. No damage cooldown is considered.
+        local reserve = s.cp and s.cp>0 and s.sliceLeft<=2
+        -- Keep prices comparable just below the cap threshold too.
+        -- The planner still requires a cap within two actions to spend.
+        if reserve and (s.sliceLeft<=1+cfg.margin or not s.usable.slice or not s.maximum
+           or s.energy+(2+ns.renewalSlack)*s.regen<s.maximum or s.cp>=ns.FinishAt(s)) then return s end
+        s.checkedBuilders = true
+        if builder then s.cost[builder] = energyCost(k[builder]) end
+        if builder == "backstab" and k.strike then
+            s.cost.strike = energyCost(k.strike)
+        end
+        if reserve then return s end
+        -- Skip cost tables for known unavailable cooldowns. An unknown
+        -- cooldown can still require a cost check for a client suggestion.
+        if k.blade and ns.BladeAllowed(cfg) and s.ready.blade ~= false and s.usable.blade ~= false then
+            s.cost.blade = energyCost(k.blade)
+        end
+        if k.riposte and s.ready.riposte ~= false and s.usable.riposte ~= false then
+            s.cost.riposte = energyCost(k.riposte)
+        end
+        if finish and (s.cp >= finish or (s.cp >= finish-2 and
+           (s.cost.blade or s.cost.riposte or cfg.strategy=="finish" or (s.ready.shank and s.boot)
+             or (builder=="backstab" and s.cost.strike)))) then
+            s.checkedEvis = true
+            s.cost.evis = energyCost(k.evis)
+        end
+    end
+    if s.environment and s.melee==true and s.config.adaptive and not s.controlled then
+        ns.CheckThreat(s)
+        if s.ready.blade and s.usable.blade and k.strike and ns.BladeAllowed(cfg) then
+            s.watchCleave=true
+            s.cleaveWindow,s.ccRisk=ns.ExtraAttacker(k.strike)
+            if s.ccRisk then s.ready.blade,s.usable.blade=false,false end
+        end
+        if cfg.kick and cfg.kickPredict and k.kick and not s.interruptible and not s.kickBlocked
+            and (s.short or (s.sliceLeft and s.sliceLeft>5)) and not s.switchLeft and not s.defense and s.context~="dying"
+            and (not s.lifetime or s.lifetime>=1.5) then
+            local now=GetTime()
+            local due,label,period=ns.ExpectedThreat(now)
+            if due and due-now>0.850001 then
+                s.planExpiry=math.min(s.planExpiry or due,due-.85)
+            end
+            if due and get(C_Spell.IsSpellInRange,k.kick,"target")==true then
+                check(s,"kick",true)
+                if s.ready.kick and s.usable.kick then
+                    local reserve=energyCost(k.kick)
+                    if reserve and reserve>0 and s.energy and reserve<=s.energy then
+                        s.threatDelay,s.threatCost,s.threatPeriod=math.max(0,due-now),reserve,period
+                    end
+                    if s.threatCost and due-now<=.850001 then
+                        s.poolCost,s.poolAt,s.poolLabel=reserve,due,label
+                        s.planExpiry=math.min(s.planExpiry or (due+.15),due+.15)
+                    end
+                end
+            end
+        end
+    end
+    if cfg.goal=="safe" and cfg.survival and s.short and s.danger and s.danger>0
+        and k.gouge and not s.gougeBlocked then
+        local cost=energyCost(k.gouge)
+        if cost and s.maximum and cost>0 and cost<=s.maximum then s.escapeCost=cost end
+    end
+    ns.ReadForecast(s,energyCost)
+    return s
+end
+
+-- Only accept an independently available, learned offensive recommendation.
+-- Do not silently re-enable a cooldown the player has chosen to save.
+function ns.ClientChoice(s)
+    if not s.config.assist or not C_AssistedCombat or get(C_AssistedCombat.IsAvailable) ~= true then return end
+    local id = number(get(C_AssistedCombat.GetNextCastSpell, false))
+    if not id or id <= 0 then return end
+    for key, knownID in pairs(s.known) do
+        if knownID == id and ns.AcceptClient(s, key) then return key end
+    end
+end
+
+-- Opaque resources go directly to the native bars. The optional
+-- interpolation mode is selected from public observations in Display.
+-- No value is retained or obtained back from a widget for decision-making.
+local function drawPoints(pips)
+    local amount = GetComboPoints("player", "target")
+    for i = 1, 5 do pips[i]:SetValue(amount) end
+end
+
+local function drawEnergy(bar, interpolation)
+    bar:SetMinMaxValues(0, UnitPowerMax("player", energy))
+    if interpolation then
+        bar:SetValue(UnitPower("player", energy), interpolation)
+    else
+        bar:SetValue(UnitPower("player", energy))
+    end
+end
+
+function ns.DrawResources(pips, bar, interpolation,skipPoints)
+    local ok = not skipPoints and GetComboPoints~=nil and pcall(drawPoints, pips)
+    for i = 1, 5 do pips[i]:SetShown(ok) end
+    local shown = false
+    if UnitPower and UnitPowerMax then
+        shown = pcall(drawEnergy, bar, interpolation)
+        if not shown and interpolation then shown = pcall(drawEnergy, bar) end
+    end
+    bar:SetShown(shown)
+    return ok, shown
+end
