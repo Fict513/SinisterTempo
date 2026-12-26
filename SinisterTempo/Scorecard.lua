@@ -121,6 +121,7 @@ function ns.ScoreCast(id,s,key,reason,now)
     if dt>=.08 and dt<=2 then
         increment("samples")
         increment("react",dt)
+        if ns.ApexReaction then ns.ApexReaction(key,dt) end
     end
     local m=s.model
     if not m then return end
@@ -153,6 +154,7 @@ function ns.ScoreEnd(last)
     increment("seen",t.energySeen)
     increment("ready",last.interrupts.ready)
     increment("kicks",last.interrupts.responses)
+    if ns.PracticeProgress and not last.mixed then ns.PracticeProgress(active) end
     if ns.db.saveHistory and not last.mixed and not active.mixed and active.gear==setup() then
         local row=valid(active)
         if row then

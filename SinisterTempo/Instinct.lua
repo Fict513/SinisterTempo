@@ -28,7 +28,7 @@ function ns.ReadDecision(s,key,reason,detail)
     local label="Guidance"
     s.nextMove,s.previewPlan=nil,nil
     if offensive[reason] and s.valid and s.melee and s.model and not (s.interruptible or s.switchLeft
-        or s.confirmEnergy or s.controlled or s.defense or s.threatWarning or s.ccRisk or s.actionDeadline or s.stealth or s.busy or s.pooling) then
+        or s.confirmEnergy or s.controlled or s.defense or s.threatWarning or s.ccRisk or s.mechanic or s.actionDeadline or s.stealth or s.busy or s.pooling) then
         -- A single unbranched trace cannot support a follow-up cue.
         if p and not p.limited and p.steps and p.steps[1]==key then
             label=p.stable and p.complete and (p.count or 0)>1 and "Stable" or "Estimate"
@@ -127,6 +127,14 @@ end
 function ns.ShowInstinct(parent,s)
     local mode=ns.db.layoutMode
     local p=s.previewPlan
+    local custom,urgent
+    if mode=="apex" or mode=="compact" then
+        custom,urgent=ns.ApexLabel(s)
+        if custom then mode="training"
+        elseif mode=="apex" and p and (s.confidence~="Stable" or (s.cp or 0)>=3 or s.cleaveWindow or s.pace=="closing") then
+            mode="momentum"
+        else mode="minimal" end
+    end
     if mode=="minimal" or (mode~="training" and mode~="momentum" and not p) then return ns.HideInstinct() end
     if not hud then hud=create(parent) end
     local factor=ns.db.scale/100
@@ -152,7 +160,10 @@ function ns.ShowInstinct(parent,s)
     hud.badge:SetShown(mode=="momentum")
     if mode=="momentum" then momentum(hud,s,side,factor,parent) end
     hud.note:SetShown(mode=="training")
-    if mode=="training" then hud.note:SetText(s.insight or "") end
+    if mode=="training" then
+        if urgent then hud.note:SetTextColor(1,.55,.32) else hud.note:SetTextColor(.91,.82,1) end
+        hud.note:SetText(custom or s.insight or "")
+    end
     local count=(mode=="advanced" or mode=="momentum") and 2 or mode=="predictive" and 1 or 0
     count=math.min(count,p and (p.safeCount or 1)-1 or 0)
     for i=1,2 do

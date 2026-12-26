@@ -23,6 +23,7 @@ function ns.EndClock(start)
     local finish=ns.Clock()
     if not finish or finish<start then return end
     local dt=finish-start
+    if ns.ApexBudget then ns.ApexBudget(dt) end
     stats.cpu,stats.max,stats.count=stats.cpu+dt,max(dt,stats.max),stats.count+1
 end
 function ns.CountForecast(s)
@@ -138,7 +139,12 @@ function ns.MeasureXP()
         else xp=nil end
     end
     xp=xp or {total=0,start=now}
+    if ns.ApexXP and xp.reported and xp.total>xp.reported then ns.ApexXP(xp.total-xp.reported,now) end
+    xp.reported=xp.total
     xp.value,xp.cap,xp.level=value,cap,level
+end
+function ns.XPRate()
+    if xp and GetTime()-xp.start>=60 then return xp.total*3600/(GetTime()-xp.start) end
 end
 L.xpWaiting="XP pace   No readable leveling sample."
 L.xpEarly="XP pace   %d XP gained   Rate available after one minute."

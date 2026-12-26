@@ -1,6 +1,8 @@
 local _, ns = ...
 
 ns.L = {
+    apex="Apex",apexTip="Quiet when stable. Show warnings, changes and closing windows.",
+    compact="Compact",compactTip="One move with brief danger and XP pace labels.",
     momentum="Momentum",momentumTip="Conditional forecasts, Energy tick and priority warnings.",
     momentumHelp="/stempo dashboard   wizard   export   import   scores   momentum   danger   food",
     longerNext="Save burst if the same route continues. The last three pulls of this type led to a longer fight.",
@@ -13,7 +15,7 @@ ns.L = {
     startHelp="/stempo start level|dungeon auto|dagger|swords xp|dps|safe",
     startUnknown="Main hand unknown. Choose dagger or swords explicitly.",
     started="Started %s   %s   %s   Combo point and cooldown preferences kept.",
-    instinctHelp="/stempo start level auto xp   hud minimal/predictive/advanced/training/momentum   instinct   trials   supplies",
+    instinctHelp="/stempo start level auto xp   hud minimal/predictive/advanced/training/momentum/apex/compact   apex   lab   instinct   trials   supplies",
     SAVE="Save Energy", saveCaption="Target nearly down", saveTip="Hold the next attack",
     saveWhy="Less than a second is expected to remain. Save Energy for the next target. Recheck if this one survives.",
     finalWait="Eviscerate should be funded before the estimated kill. Waiting costs less time than an extra action.",

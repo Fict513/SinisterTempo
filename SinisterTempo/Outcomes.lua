@@ -118,6 +118,7 @@ local function collect(record,elapsed)
             if poisons[spell] then poison=poison+damage end
         end
         if total>0 and total<1e12 then
+            if ns.ApexPoison then ns.ApexPoison(record.key,poison,total) end
             meterFights=meterFights+1
             poisonDamage,meterDamage=poisonDamage+poison,meterDamage+total
         end
@@ -229,6 +230,7 @@ function ns.Calibrate(s,m)
             -- Shrink noisy samples toward the weapon model. Conservative
             -- estimates only, with effects limited to this enemy and gear.
             local scale=min(1,max(.65,(sum+3)/(#data+3)))
+            if ns.ApexCalibration then ns.ApexCalibration(current.key,key,scale,#data) end
             if scale<1 then
                 if not m.raw then m.raw={strike=m.strike,backstab=m.backstab,evis=m.evis,shankDamage=m.shankDamage} end
                 if key=="evis" then

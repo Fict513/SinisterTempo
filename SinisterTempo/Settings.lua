@@ -22,7 +22,7 @@ local sections = {
 local choices = {style={"ornate","clean"}, strategy={"balanced","cleave","finish"}, preset={"normal", "boss", "pack"}, fight={"long", "short", "level"},
                  setup={"custom","level","combat","daggers"}}
 local overrides={boss="bossStrategy",pack="packStrategy",level="levelStrategy"}
-choices.layoutMode={"minimal","predictive","advanced","training","momentum"}
+choices.layoutMode={"minimal","predictive","advanced","training","momentum","apex","compact"}
 choices.goal={"xp","dps","safe"}
 choices.opener={"auto","cheap","garrote","ambush","builder"}
 choices.levelKick={"inherit","off","ready","heals","predictive"}
@@ -330,6 +330,8 @@ local function slash(input)
     if (cmd=="panel" or cmd=="ui") and ns.OpenPanel then
         if not blocked(cmd) then ns.OpenPanel(arg~="" and arg or nil) end
         return
+    elseif ns.ApexCommands and ns.ApexCommands[cmd] then
+        if not blocked(cmd) then return ns.ApexCommand(cmd,arg) end
     elseif cmd=="dashboard" or cmd=="wizard" or cmd=="export" or cmd=="import" then
         if not blocked(cmd) then return ns.OpenStudio(cmd,arg) end
     elseif cmd=="danger" or cmd=="momentum" or cmd=="scores" or cmd=="food" then

@@ -825,6 +825,7 @@ end
 -- observed resource conflict, cooldown, or player preference.
 function ns.AcceptClient(s, key)
     if s.hasDagger==false and key=="backstab" then return false end
+    if s.crowded and key=="blade" then return false end
     if s.holdBurst and (key=="blade" or key=="rush" or key=="cold") then return false end
     if s.context=="dying" and (key=="riposte" or key=="shank") then return false end
     if s.context=="dying" and (key=="blade" or key=="rush" or key=="cold" or key=="slice") then return false end

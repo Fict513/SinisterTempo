@@ -4,7 +4,7 @@ local fmt=string.format
 -- Optional locale packs register overrides before Studio.lua. Missing keys
 -- use the default label. Never translate slash tokens or exported data.
 local locale=GetLocale and GetLocale() or "enUS"
-local labels={dashboard="Dashboard",sessionView="Session",reviewView="Training",gearView="Equipment",setupView="Setup",
+local labels={apexView="Apex",dashboard="Dashboard",sessionView="Session",reviewView="Training",gearView="Equipment",setupView="Setup",
     shareView="Profiles",focusView="Next practice",closeView="Close",applyView="Apply",prevView="Back",nextView="Next"}
 local translations={
     deDE={dashboard="Übersicht",sessionView="Sitzung",reviewView="Training",gearView="Ausrüstung",setupView="Einrichtung",
@@ -58,7 +58,7 @@ local function pct(n,d) return ns.Percent(n,d) end
 local function mean(n,d) return d>0 and fmt("%.2fs",n/d) or "—" end
 local text,rect,button=ui.text,ui.rect,ui.button
 local pages={}
-local tabs={"sessionView","reviewView","gearView","setupView","shareView"}
+local tabs={"sessionView","reviewView","gearView","apexView","setupView","shareView"}
 local function tile(p,i,title,big,note,n,d)
     local x=24+((i-1)%3)*226
     local y=i>3 and 230 or 125
@@ -129,7 +129,7 @@ local steps={
     {"fight","Choose your usual encounter",{{"level","Leveling"},{"long","Dungeons"}},"Leveling uses direct damage. Dungeons plan for longer pulls."},
     {"dagger","Choose your builder",{{false,"Sinister Strike"},{true,"Dagger"}},"Check your main hand before choosing Backstab."},
     {"goal","Choose your goal",{{"xp","Leveling speed"},{"dps","Damage"},{"safe","Survival"}},"Your goal changes how the planner values recovery and reserves."},
-    {"layoutMode","Choose your display",{{"minimal","Minimal"},{"predictive","Predictive"},{"advanced","Advanced"},{"training","Training"},{"momentum","Momentum"}},"Momentum adds confidence, conditional follow-ups and an Energy tick bar."}
+    {"layoutMode","Choose your display",{{"minimal","Minimal"},{"predictive","Predictive"},{"advanced","Advanced"},{"training","Training"},{"momentum","Momentum"},{"apex","Apex"},{"compact","Compact"}},"Apex highlights changes and urgent cues. Compact shows brief warnings and XP pace."}
 }
 local function startWizard(p)
     p.stage=1
@@ -192,24 +192,25 @@ function pages.shareView(p)
         end,true)
     end
 end
+ns.ApexPages(pages,tile)
 local function show(p)
     if not p:IsShown() or InCombatLockdown() then return end
     local w,h=UIParent:GetWidth(),UIParent:GetHeight()
     if w and h and w>8 and h>8 then p:SetScale(math.min(1,(w-8)/706,(h-8)/486)) end
     ui.begin(p)
     ui.icon(p,24,12,44,"Interface\\AddOns\\SinisterTempo\\Media\\Badge.tga")
-    text(p,79,15,384,"Sinister Tempo   /   Momentum","gold",21,37)
-    text(p,468,22,100,"10.0","muted",13,24,"RIGHT")
+    text(p,79,15,384,"Sinister Tempo   /   Apex","gold",21,37)
+    text(p,468,22,100,"11.0","muted",13,24,"RIGHT")
     button(p,"close",586,18,95,L.closeView,function() p:Hide() end)
     for i,k in ipairs(tabs) do
         local tab=k
-        button(p,k,24+(i-1)*133,68,125,L[k],function()
+        button(p,k,24+(i-1)*111,68,103,L[k],function()
             p.page,p.draft,p.notice,p.preview=tab,nil,nil,nil
             if tab=="shareView" then p.box:SetText(ns.ExportSettings() or "") end
             show(p)
         end,p.page==k)
     end
-    if p.page~="shareView" then p.box:ClearFocus() p.box:Hide() end
+    if p.page~="shareView" and p.page~="reportView" then p.box:ClearFocus() p.box:Hide() end
     pages[p.page](p)
     ui.finish(p)
 end
@@ -241,12 +242,12 @@ function ns.OpenStudio(cmd,code)
         p.box:SetTextColor(.94,.92,1)
         p.box:EnableMouse(true)
         p.box:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-        p.box:SetScript("OnEnterPressed",function(self) self:ClearFocus() validate(p) end)
+        p.box:SetScript("OnEnterPressed",function(self) self:ClearFocus() if p.page=="shareView" then validate(p) end end)
         p:SetScript("OnHide",function() p.box:ClearFocus() p:StopMovingOrSizing() p.preview,p.draft,p.code=nil,nil,nil end)
         ns.studio=p
     end
     local p=ns.studio
-    p.page=cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
+    p.page=cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
     p.notice,p.preview,p.draft=nil,nil,nil
     if p.page=="shareView" then p.box:SetText(cmd=="export" and ns.ExportSettings() or code or "") end
     p:Show()

@@ -340,7 +340,7 @@ end
 -- prefix. A missing step is a disagreement. The separately timed prefix
 -- lets an icon survive an uncertain wait without claiming an exact time.
 local function consensus(c,r,p)
-    local n=min(#p.steps,12)
+    local n=min(#p.steps,c.s.model.budget==1 and 3 or 12)
     local early,late={},{}
     for i=1,n do early[i],late[i]=p.times[i],p.times[i] end
     local branches=1
@@ -486,7 +486,7 @@ local function encounter(s,key,reason,detail,p,now)
     local life=s.encounterSeconds or s.lifetime or s.typical
     if life~=nil and not positive(life) then return key,reason,detail end
     local boss=bosses[s.environment]
-    local horizon=boss and 360 or 90
+    local horizon=m.budget==1 and 30 or boss and 360 or 90
     local window=min(horizon,life or m.window)
     -- Don't optimize past the observed pressure deadline. Actual defensive
     -- recommendations still bypass the route planner entirely.
@@ -576,7 +576,10 @@ local function encounter(s,key,reason,detail,p,now)
             if low and high and down then
                 n=n+1
                 local mean=up and base+(up-base)*bonus or base
-                r.value,r.base,r.fast,r.slow,r.down=(low+2*mean+high)/4,base,low,high,down
+                local weights=m.weights
+                local expected=weights and (low*weights[1]+mean*weights[2]+high*weights[3])/(weights.n+4)
+                    or (low+2*mean+high)/4
+                r.value,r.base,r.fast,r.slow,r.down=expected,base,low,high,down
                 r.trace=trace
                 trace.damage,trace.avoided,trace.bonus,trace.bonusDamage=damage,miss,bonus,gain
                 if r[1]==key and (not primary or r.value>primary.value) then primary=r end
@@ -650,7 +653,7 @@ end
 function ns.EvaluateRoutes(s,key,reason,detail,now)
     s.encounterPlan,s.momentumWake,s.routes=nil,nil,nil
     local m=s.model
-    if not m or not s.valid or not s.melee or s.confirmEnergy or s.pooling or s.stealth or s.controlled
+    if not m or m.budget==2 or not s.valid or not s.melee or s.confirmEnergy or s.pooling or s.stealth or s.controlled
         or s.busy or s.switchOnly or s.actionDeadline or not s.config.adaptive
         or s.interruptible or s.switchLeft or s.defense or s.config.held or s.config.strategy~="balanced"
         or not (attack[key] or cooldown[key]) or not (reason=="BURST" or reason=="HASTE" or reason=="BUILD"

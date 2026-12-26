@@ -585,6 +585,7 @@ end
 function ns.ClearSession()
     cues,answers=0,0
     if ns.ResetScores then ns.ResetScores() end
+    if ns.ResetApex then ns.ResetApex() end
     recent={}
     if ns.InitReports then ns.InitReports() end
     history, byMode, starts, session, fights = {}, {}, {}, counters(), 0

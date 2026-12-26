@@ -49,6 +49,7 @@ function ns.PrepareOptimizer(s,previous,lastKey,now)
     if not m or s.confirmEnergy then ns.TrackEnergy(nil,now) return end
     if not positive(s.regen) or not positive(s.maximum)
         or not s.energy or s.energy<0 or s.energy>s.maximum or not s.cp then return end
+    if ns.AdaptApex then ns.AdaptApex(s,m) end
     ns.TrackEnergy(s,now)
     m.forecastRate=s.routeRegen or s.regen
     if not positive(m.forecastRate) then return end
@@ -56,7 +57,7 @@ function ns.PrepareOptimizer(s,previous,lastKey,now)
         local gap=ns.Goal(s)=="xp" and ns.PullGap()
         s.recovery=gap or 1
         local hold=ns.Goal(s)=="dps" and 0 or min(s.maximum,max(0,m.strikeCost-m.forecastRate*s.recovery))
-        m.reserve=max(hold,s.poolCost or 0,s.escapeCost or 0)
+        m.reserve=max(min(s.maximum,hold+(hold>0 and m.personalPool or 0)),s.poolCost or 0,s.escapeCost or 0)
     end
     local same=previous and previous.model and previous.known==s.known and previous.cp==s.cp
         and previous.config==s.config and previous.short==s.short and previous.environment==s.environment

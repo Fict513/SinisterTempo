@@ -140,6 +140,7 @@ local function schedule(s, key, reason, detail)
 end
 
 local function hide(reason, why)
+    ns.ApexHide()
     ns.ResetCue()
     ns.InvalidateScore()
     pauseReason=why
@@ -518,6 +519,7 @@ local function update()
     end
     ns.MomentumResult(s)
     ns.ReadDecision(s,key,reason,detail)
+    ns.ApexDecision(s,key,reason,GetTime())
     ns.ScoreDecision(s,key,reason,GetTime())
     ns.CountForecast(s)
     ns.WatchDecision(s,key,reason,GetTime())
@@ -545,6 +547,8 @@ end
 
 function ns.SettingsChanged(key)
     ns.InvalidateScore()
+    ns.ApexHide()
+    if key=="enabled" and not ns.db.enabled then ns.ResetApex() end
     if not key or key=="enabled" or key=="goal" or key=="threshold" or key=="dagger" or key=="adaptive" then
         ns.ResetShadow()
         if key=="enabled" then ns.MeasureXP() end
@@ -770,6 +774,8 @@ end
 function ns.TacticsReport()
     local live=not (queued or refreshBook or ns.practice or ns.replayStep or ns.db.unlocked)
     if live and displayed and displayed.threatWarning then print(L.aggro) end
+    if live and displayed and displayed.boss then print(displayed.boss.name.."   "..(displayed.mechanic or displayed.boss.hint)) end
+    if live and displayed and displayed.packReserve then print("Save burst if the longer dungeon pack follows again.") end
     if live and displayed and displayed.saveForNext then print(ns.L.longerNext) end
     ns.PrintTactics(live and displayed or nil)
     ns.PrintBuild(live and displayed or nil)
@@ -789,6 +795,7 @@ end
 function ns.PlanReport(diagnostics)
     if diagnostics then
         ns.PerformanceReport()
+        ns.ApexStatus()
         ns.PrintHealthBuild()
         local function status(ok) return ok and "available" or "unavailable" end
         print(("Momentum   Swing %s   Threat %s   Cooldown access checks %s   Damage meter %s"):format(
@@ -822,6 +829,8 @@ function ns.Why()
             why=why..string.format(L.adaptTime,s.lifetime)
         end
         if s.holdBurst and (lastReason=="BUILD" or lastReason=="SPEND" or lastReason=="WAIT") then why=why..(s.saveForNext and (' '..L.longerNext) or s.personalHold and L.learnedHold or L.burstHold) end
+        if s.packReserve then why=why.." The next pack has repeatedly taken longer." end
+        if s.mechanic then why=why.." "..s.mechanic end
         if s.prepull then why=why.." "..L.tacticsOpen end
         if s.ccRisk then why=why.." "..L.tacticsCC end
         if s.threatWarning then why=why.." "..L.aggro end
@@ -1122,6 +1131,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
             if ns.db.enabled and displayed and displayed.environment then queue() end
             return
         end
+        if ns.ApexEvent(event,arg) then queue() end
         ns.ScoreEvent(event)
         ns.OutcomeEvent(event)
     end
@@ -1170,7 +1180,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     end
     if event=="UNIT_AURA" and not ns.IsPlayerUnit(arg) then
         if ns.IsTargetUnit(arg) then
-            if not ns.WatchGouge() then return end
+            if not ns.WatchGouge() and not (displayed and displayed.boss) then return end
         elseif not (displayed and displayed.watchCleave and ns.IsTrackedPlate(arg)) then return end
     end
     if event=="UNIT_TARGET" then
@@ -1178,6 +1188,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
             if displayed and (displayed.crowdCheck or displayed.watchCleave) and ns.IsTrackedPlate(arg) then queue() end
             return
         end
+        if displayed and displayed.threatRank~=nil then return queue() end
         if not ns.db.survival or ns.db.preset~="normal" or ns.db.fight~="level" then return end
     end
     if event=="PLAYER_LEAVING_WORLD" then ns.PlateEvent(event) end
@@ -1210,7 +1221,10 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     if event=="PLAYER_REGEN_DISABLED" or event=="ADDON_RESTRICTION_STATE_CHANGED" then ns.RecheckPlates() end
     local repeated
     if castEvents[event] and ns.IsTargetUnit(arg) then
-        if not ns.RotationConfig().kick then return end
+        if not ns.RotationConfig().kick then
+            if displayed and displayed.boss then queue() end
+            return
+        end
         if event=="UNIT_SPELLCAST_START" or event=="UNIT_SPELLCAST_CHANNEL_START" then
             pendingBar=ns.CastBar(fourth)
             repeated=ns.SameStart(activeCast,event=="UNIT_SPELLCAST_CHANNEL_START",pendingBar)
@@ -1253,6 +1267,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     end
     if event=="UNIT_SPELLCAST_SUCCEEDED" then
         local success=ns.PlayerSuccess(arg,third)
+        ns.ApexCast(success,displayed,GetTime())
         ns.DefenseSuccess(success)
         if success and ns.book and success==ns.book.known.kick then
             local bar=ns.CastBar(fourth)

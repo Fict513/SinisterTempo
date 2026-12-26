@@ -11,6 +11,7 @@ local function finite(v,lo,hi)
 end
 
 function ns.InitLearning(reset)
+    if ns.ResetApex then ns.ResetApex() end
     if ns.ResetMomentum then ns.ResetMomentum() end
     if ns.InitScores then ns.InitScores(reset) end
     if ns.InitFieldbook then ns.InitFieldbook(reset) end
@@ -37,6 +38,10 @@ function ns.InitLearning(reset)
     ns.db.mobTimes=list
 end
 
+function ns.ResetPace()
+    byType,lateByType,ns.db.mobTimes={},{},{}
+    if attempt then attempt.mixed=true attempt.typical=nil end
+end
 function ns.CurrentPull() return attempt end
 function ns.FinisherStats() return stats.missed,stats.late end
 function ns.PriorLifetime(key)
@@ -75,6 +80,7 @@ function ns.BeginPull(key,now,hp,seconds)
         attempt={key=key,time=now,hp=hp,seen=now,drops=0,full=hp>=0.90,
             typical=row and row.count>=3 and row.seconds or nil}
         ns.MomentumStart(attempt,now)
+        if ns.ApexStart then ns.ApexStart(attempt,now) end
         if ns.TrackStart then ns.TrackStart(attempt,now) end
     end
     local a=attempt
@@ -99,6 +105,7 @@ function ns.FinishPull(now)
     ns.RecordKill(a,now)
     ns.MomentumEnd(a,now)
     ns.ScoreKill(a,now)
+    if ns.ApexKill then ns.ApexKill(a,now) end
     if a.full and a.key and a.key:match("/field$") then ns.TrackEnd(now) end
     stats.kills=stats.kills+1
     if a.due then
@@ -169,6 +176,7 @@ function ns.LearnSuccess(id,now,previousCP)
     kick=nil
     if not valid then return end
     -- A single delayed input should not distort the next several pulls.
+    if ns.ApexReaction then ns.ApexReaction('kick',dt) end
     if #responses==9 then table.remove(responses,1) end
     responses[#responses+1]=dt
     marginCount=#responses
