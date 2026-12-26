@@ -203,16 +203,18 @@ ns.ApexPages(pages,tile)
 ns.VirtuosoPages(pages,tile)
 ns.MaestroPages(pages,tile)
 ns.ConcertPages(pages)
+ns.AtriumPages(pages)
 local function show(p)
     if not p:IsShown() or InCombatLockdown() then return end
     local w,h=UIParent:GetWidth(),UIParent:GetHeight()
     if w and h and w>8 and h>8 then p:SetScale(math.min(1,(w-8)/706,(h-8)/486)) end
     ui.begin(p)
     ui.icon(p,24,12,44,"Interface\\AddOns\\SinisterTempo\\Media\\Badge.tga")
-    text(p,79,15,384,"Sinister Tempo   /   Encore","gold",21,37)
-    button(p,"maestroHome",358,18,99,"Maestro","maestro",p.page=="maestroView")
+    text(p,79,15,199,"Sinister Tempo","gold",21,37)
+    button(p,"maestroHome",262,18,92,"Maestro","maestro",p.page=="maestroView")
     button(p,"close",586,18,95,L.closeView,function() p:Hide() end)
-    button(p,"encoreHome",464,18,110,"Encore 14","encore",p.page=="encoreView")
+    button(p,"encoreHome",361,18,90,"Encore","encore",p.page=="encoreView")
+    button(p,"crescendoHome",458,18,119,"Crescendo","crescendo",p.page=="crescendoView","point")
     for i,k in ipairs(tabs) do
         local tab=k
         button(p,k,24+(i-1)*95,68,87,L[k],function()
@@ -258,7 +260,7 @@ function ns.OpenStudio(cmd,code)
         ns.studio=p
     end
     local p=ns.studio
-    p.page=ns.EncoreViews[cmd] or ns.MaestroViews[cmd] or ns.VirtuosoViews[cmd] or cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
+    p.page=ns.AtriumViews[cmd] or ns.EncoreViews[cmd] or ns.MaestroViews[cmd] or ns.VirtuosoViews[cmd] or cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
     p.notice,p.preview,p.draft=nil,nil,nil
     if p.page=="shareView" then p.box:SetText(cmd=="export" and ns.ExportSettings() or code or "") end
     p:Show()

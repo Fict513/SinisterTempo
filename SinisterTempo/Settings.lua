@@ -292,6 +292,7 @@ local function help()
     say("Default   /stempo strategy balanced/cleave/finish")
     say("Overrides   /stempo strategy boss/pack/level balanced/cleave/finish/inherit")
     say("Leveling   /stempo leveling auto/direct   Cooldowns   /stempo hold burst/on/off")
+    say("Crescendo   /stempo crescendo   meter   workshop   field   raidplan   scrub   monte   design   arrange")
     say("Encore   /stempo encore   evidence   calibration   itinerary   loadout   whatif   batch   stage   commander")
     say("Maestro   /stempo maestro   playbook   validation   pathfinder   armory   rehearsal   composer   editor")
     say("Virtuoso   /stempo virtuoso   trials help   timeline   upgrades   efficiency   accuracy   recovery   encounters   theme")
@@ -338,6 +339,15 @@ local function slash(input)
     local key, value
     if (cmd=="panel" or cmd=="ui") and ns.OpenPanel then
         if not blocked(cmd) then ns.OpenPanel(arg~="" and arg or nil) end
+        return
+    elseif cmd=="crescendo" then
+        if not blocked(cmd) then
+            if arg=="" and ns.AtriumViews then ns.OpenStudio("crescendo")
+            elseif ns.CrescendoCommand then ns.CrescendoCommand(arg) end
+        end
+        return
+    elseif ns.AtriumViews and ns.AtriumViews[cmd] then
+        if not blocked(cmd) then ns.AtriumCommand(cmd,arg) end
         return
     elseif cmd=="encore" then
         if not blocked(cmd) then
@@ -676,6 +686,7 @@ function ns.InitSettings()
         db.kickUpgrade=1
     end
     db.kickHeals=nil
+    db.fieldHUD=db.fieldHUD==true
     db.supplyAlerts=db.supplyAlerts==true
     if not validNumber(db.foodID,1,9999999) or db.foodID%1~=0 then db.foodID=nil end
     db.held,db.burstOnly=nil,nil

@@ -1,0 +1,21 @@
+local make=dofile("tests/crescendo150client.lua")
+-- No synthetic rows or substituted hooks. All checks run on the actual
+-- recommendation, confirmation, success, defeat and completion paths.
+local w=make()
+local rows=w.train(30)
+assert(#rows==30 and w.status().changes==0 and w.status().checks>=3)
+w.command("crescendo on")
+local s=w.mid()
+assert(s.crescendoKey=="strike" and w.icon()==1752 and w.reason=="BUILD",w.status().why)
+assert(s.cp==3 and s.dynamicFinish==5 and w.ns.db.threshold==3 and w.ns.db.autoFinish)
+assert(s.planSuperseded and not s.plan and not s.selectedPlan and not s.fixedPlan and not s.encounterPlan)
+assert(not s.nextMove and not s.previewPlan and not s.routes and not s.follow and not s.shadowNext)
+assert(s.playbookCue==s.crescendoCue and s.crescendoReason:find("cycle time"))
+w.cast(1752)
+assert(not w.last.crescendoKey)
+w.cp=4
+w.refresh()
+assert(not w.last.crescendoKey)
+w.finish()
+assert(w.protectedOps+w.forbiddenCalls+w.sentToBars==0)
+print("Manual pulls produced a mid-fight change, priced a five-point finish and suppressed every displaced preview.")

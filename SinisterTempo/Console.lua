@@ -59,8 +59,8 @@ function ns.VirtuosoCommand(cmd,arg)
         if not data then if err then print(err) end return end
         v.compare=data
     elseif cmd=="theme" and arg~="" then
-        if arg~="classic" and arg~="ember" and arg~="frost" and arg~="jade" and arg~="orchid" and arg~="accessible" then
-            return print("Choose classic, frost, ember, jade, orchid or accessible.")
+        if arg~="classic" and arg~="ember" and arg~="frost" and arg~="jade" and arg~="orchid" and arg~="dawn" and arg~="accessible" then
+            return print("Choose classic, frost, ember, jade, orchid, dawn or accessible.")
         end
         ns.db.vTheme=arg
         ns.SettingsChanged("vTheme")

@@ -1,0 +1,10 @@
+local make=dofile("tests/crescendo150client.lua")
+local w=make()
+w.seed(function(x,i,fast)
+    if i>40 then x.seconds=fast and 18 or 9 end
+end,48)
+w.command("crescendo on")
+assert(not w.mid().crescendoKey)
+assert(w.status().why:find("no longer agree") and w.status().drift==1 and w.status().confidence=="Unclear")
+w.finish()
+print("A reversal over the newest four samples per option vetoes an earlier median lead.")

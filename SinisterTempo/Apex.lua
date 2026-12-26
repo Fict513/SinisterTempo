@@ -259,6 +259,7 @@ function ns.BossCast(s,id,name,ends)
         s.mechanic="Wing Buffet · check threat"
     elseif b.spell==id and id then
         s.mechanic=b.warning
+        s.castPriority=b.priority
     elseif b==bosses[11982] and id==19408 then
         s.bossObserved="Panic · prepare for fear"
     elseif b==bosses[12118] and id==19703 then
@@ -332,7 +333,7 @@ function ns.ApexEvent(event,arg)
         if event~="PLAYER_EQUIPMENT_CHANGED" then a.pin=nil end
         invalidate()
     end
-    if event=="PLAYER_TARGET_CHANGED" then a.preview=nil a.boss=nil a.extra=nil a.current=nil end
+    if event=="PLAYER_TARGET_CHANGED" then a.segment=(a.segment or 0)+1 a.preview=nil a.boss=nil a.extra=nil a.current=nil end
     if event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_LEAVING_WORLD" then
         a.active,a.current,a.pending,a.previous,a.preview,a.xp,a.boss,a.extra=nil,nil,nil,nil,nil,nil,nil,nil
         a.loss,a.ttd,a.raw,a.hp,a.dps,a.dangerSample,a.untilTime=nil,nil,nil,nil,nil,nil,nil
@@ -393,7 +394,7 @@ local function snapshot(s)
     local off=stats and stats.offLow and stats.offHigh and m.offSpeed and (stats.offLow+stats.offHigh)*.5
     local a=state
     local fresh=a.untilTime and a.untilTime>=GetTime()
-    return {enemy=ns.CurrentPull() and ns.CurrentPull().key,pair=b.weaponID and (b.weaponID.."/"..(b.offhandID or 0)),hasDagger=b.hasDagger,hp=s.targetHP,playerHP=a.raw,incoming=fresh and a.dps or nil,main=m.mainSwing,speed=m.speed,off=off,
+    return {level=b.level,enemy=ns.CurrentPull() and ns.CurrentPull().key,pair=b.weaponID and (b.weaponID.."/"..(b.offhandID or 0)),hasDagger=b.hasDagger,hp=s.targetHP,playerHP=a.raw,incoming=fresh and a.dps or nil,main=m.mainSwing,speed=m.speed,off=off,
         offSpeed=m.offSpeed,dagger=s.hasDagger==true and s.config.dagger==true,known=k,
         strike=m.strike,backstab=m.backstab,evis=m.evis,crit=m.crit,bonus=ns.BonusRate(s.known[ns.Builder(s)]),
         strikeCost=m.strikeCost,backstabCost=m.backstabCost,evisCost=m.evisCost,sliceCost=s.cost and s.cost.slice,
@@ -436,7 +437,7 @@ function ns.ApexDecision(s,key,reason,now)
     if not a.active or not s.valid or not key or s.busy or s.confirmEnergy or not s.known then a.current=nil return end
     if not r or r.key~=key or r.reason~=reason or r.cp~=s.cp or r.actual or r.enemy~=(p and p.key) then
         local data=snapshot(s)
-        r={at=now-a.active.at,key=key,reason=reason,enemy=p and p.key,cp=s.cp,energy=s.energy,model=data,
+        r={at=now-a.active.at,key=key,reason=reason,enemy=p and p.key,cp=s.cp,energy=s.energy,model=data,segment=a.segment or 0,targetHP=s.targetHP,
             nextMove=s.previewPlan and s.previewPlan.steps[2],threat=s.threatWarning,cc=s.ccRisk}
         if ns.VirtuosoCue then ns.VirtuosoCue(s,r,a.current) end
         push(a.active.rows,r,96)
@@ -452,6 +453,7 @@ function ns.ApexHide()
 end
 function ns.ApexLabel(s)
     local a=state
+    if s.raidCue then return s.raidCue,true end
     if s.combination then return s.combination,true end
     if s.askKick and not s.defense and (s.extraRisk or s.cleaveWindow or s.riskTime) then return "Adds + cast · request backup Kick",true end
     if s.askKick and not s.defense then return "Kick unavailable · call for backup",true end
@@ -476,6 +478,7 @@ function ns.ApexLabel(s)
     if s.packReserve or s.saveForNext then return "Save burst for next pull" end
     if s.bossObserved then return s.bossObserved,true end
     if s.boss then return s.boss.hint end
+    if s.crescendoCue and not s.extraRisk then return s.crescendoCue end
     if s.playbookCue and not s.extraRisk then return s.playbookCue end
     if s.model and s.model.weights and ns.db.layoutMode=="apex" and s.pace=="closing" then
         return fmt("%s · %d pulls",s.confidence,s.model.weights.n)

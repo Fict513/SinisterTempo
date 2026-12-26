@@ -1,0 +1,13 @@
+local make=dofile("tests/crescendo150client.lua")
+local w=make()
+w.seed(nil,2048)
+local t=w.ns.PlaybookSummary()
+assert(t.stored==2048 and t.kills==2048 and t.liveLimit==128)
+w.mid()
+local u=w.status()
+assert(u.scanned==128 and u.evidence:find("64 / Strike 64"))
+for i=1,50 do w.refresh() end
+assert(w.status().comparisons==u.comparisons)
+w.complete(1752,10,5)
+assert(w.ns.PlaybookSummary().stored==2048)
+print("A full 2048-fight archive uses only 128 targeted rows in combat and reuses comparisons across updates.")

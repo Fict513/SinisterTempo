@@ -1,0 +1,13 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+for j=1,2 do ns.VirtuosoFight({elapsed=10,rows={{at=1,key="strike",cp=1,energy=80,model={main=70+j,hp=900,speed=2.5}}}}) end
+ns.RehearsalFrame(2,1)
+local a=assert(ns.EditFight())
+ns.ChangeMix("main+")
+ns.RehearsalFrame(1,1)
+local b=assert(ns.EditFight())
+assert(b~=a and b.b.main==72)
+ns.RehearsalFrame(2,1)
+assert(ns.EditFight()==a and a.b.main>71 and a.origin.main==71)
+w.event("ADDON_RESTRICTION_STATE_CHANGED")
+assert(not m.mix and not ns.EditFight())
+w.clean() print("Independent studio copies and invalidation passed.")

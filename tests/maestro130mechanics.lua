@@ -10,7 +10,7 @@ for id,b in pairs(ns.roster) do
         assert(x.mechanic==b.warning and x.planExpiry==w.time+1 and not x.interruptible)
     end
 end
-assert(n==150)
+assert(n==225)
 for id,spell in pairs({[11982]=19408,[12118]=19703,[10184]=22686}) do
     local x={boss=ns.ApexBoss({key=id.."/60/raid"})}
     ns.BossCast(x,spell,"",(w.time+2)*1000)

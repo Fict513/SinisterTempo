@@ -1,0 +1,6 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.command("design") w.clickKey("dawn15") w.clickKey("big15")
+assert(ns.db.vTheme=="dawn" and ns.db.keyhints and ns.db.stage.large)
+local _,extra=ns.ReadStage(ns.StageExport())
+assert(extra.theme=="dawn" and extra.stage.large)
+w.clean() print("Opus theme passed.")

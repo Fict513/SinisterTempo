@@ -39,7 +39,7 @@ function ns.InitVirtuoso(clear)
         pooled=0,delayed=0,early=0}
     ns.virtuoso=v
     db.keepTiming=db.keepTiming==true
-    if db.vTheme~="ember" and db.vTheme~="accessible" and db.vTheme~="frost" and db.vTheme~="jade" and db.vTheme~="orchid" then db.vTheme="classic" end
+    if db.vTheme~="ember" and db.vTheme~="accessible" and db.vTheme~="frost" and db.vTheme~="jade" and db.vTheme~="orchid" and db.vTheme~="dawn" then db.vTheme="classic" end
     local t=db.vTiming
     db.vTiming=nil
     if not clear and db.keepTiming and db.adaptive and type(t)=="table" and type(t.gear)=="string"
@@ -227,7 +227,7 @@ function ns.VirtuosoFight(f)
     for i,r in ipairs(f.rows) do
         local stop=f.rows[i+1] and f.rows[i+1].at or f.elapsed
         local duration=max(0,stop-r.at)
-        row.rows[i]={key=r.key,actual=r.actual,energy=r.energy,cp=r.cp,at=r.at,reason=r.reason,delay=r.delay,span=duration,model=r.model}
+        row.rows[i]={key=r.key,actual=r.actual,energy=r.energy,cp=r.cp,at=r.at,reason=r.reason,delay=r.delay,span=duration,model=r.model,segment=r.segment,targetHP=r.targetHP}
         if r.actual then
             row.casts=row.casts+1
             if r.actual==r.key then row.matches=row.matches+1 end
@@ -237,7 +237,7 @@ function ns.VirtuosoFight(f)
         elseif r.reason=="WAIT" then row.wait=row.wait+duration end
     end
     ns.MaestroFight(f)
-    push(v.fights,row,20)
+    push(v.fights,row,50)
     v.index,v.pair=1,1
 end
 function ns.VirtuosoEvent(event)

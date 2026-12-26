@@ -66,6 +66,7 @@ end
 function ns.RecordPiece(slot,id,d,change,speed,sub)
     if not ns.maestro then return end
     ns.maestro.candidates[slot]={slot=slot,id=id,d=d,change=change,speed=speed,sub=sub}
+    if ns.RememberPiece then ns.RememberPiece(ns.maestro.candidates[slot]) end
 end
 function ns.OutfitArmor(t,link)
     local ok,id,_,_,loc,_,class,sub=pcall(C_Item.GetItemInfoInstant,link)
@@ -107,7 +108,7 @@ local function copy(t)
 end
 function ns.ResetOutfit()
     ns.maestro.candidates,ns.maestro.outfit,ns.maestro.bonus={}, {},nil
-    ns.maestro.armory=nil
+    ns.maestro.armory,ns.maestro.pieces,ns.maestro.ranking=nil,nil,nil
 end
 function ns.OutfitEdit(arg)
     if InCombatLockdown() then return end
@@ -135,7 +136,7 @@ function ns.OutfitEdit(arg)
         return true
     end
 end
-function ns.OutfitResult()
+function ns.OutfitResult(selection)
     if InCombatLockdown() then return end
     local m=ns.maestro
     local raw=ns.apex.sample
@@ -154,7 +155,7 @@ function ns.OutfitResult()
     end
     local list={}
     for j=1,18 do
-        local p=m.outfit[j]
+        local p=(selection or m.outfit)[j]
         if p then
             list[#list+1]=p
             sum(p.d)
@@ -162,7 +163,8 @@ function ns.OutfitResult()
                 b.main,b.speed=a.main+p.change,p.speed
                 b.strike=(a.strike or 1.2*a.main)+p.change
                 b.backstab=(a.backstab or 1.75*a.main)+p.change*1.5
-                if p.sub~=15 then b.dagger=false end
+                b.hasDagger=p.sub==15
+                if not b.hasDagger then b.dagger=false end
             elseif j==17 then b.off,b.offSpeed=a.off+p.change,p.speed end
         end
     end

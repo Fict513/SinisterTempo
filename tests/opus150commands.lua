@@ -1,0 +1,8 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.command("trials")
+assert(ns.studio.page=="trialView")
+w.command("monte 32")
+assert(ns.studio.page=="monteView" and m.trials.a.n==32)
+w.command("timeline")
+assert(ns.studio.page=="timelineView")
+w.clean() print("Opus commands passed.")

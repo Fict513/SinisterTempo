@@ -72,6 +72,7 @@ function ns.PulseSwing(s)
 end
 function ns.PulseClock(hand,delta)
     if not delta or abs(delta)>1 then return end
+    if hand=="tick" and ns.monitor then ns.monitor.tickSeen=true end
     local n=hand=="tick" and "tickN" or "swingN"
     local err=hand=="tick" and "tickError" or "swingError"
     pulse[n]=min(20,pulse[n]+1)

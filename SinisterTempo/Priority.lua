@@ -519,6 +519,7 @@ ns.HeldCooldown = holds
 function ns.NextBoundary(s, key, reason, detail)
     local left = s.sliceLeft
     if not left or left <= 0 then return end
+    if s.memoPlan and s.buildBoundary and reason=="BUILD" then return s.buildBoundary end
     if reason == "POOL" then return ns.poolUntil end
     if left > 2 then
         local cached=s.memoPlan and s.planThreshold and s.cp and s.cp>0 and s.cp<s.planThreshold and s.directTime
@@ -689,6 +690,37 @@ function ns.CanPairRush(s)
     return ready(s,"rush") and rushFits(s) and ready(s,"blade") and fits(s,"blade")
 end
 
+-- In a funded two-builder choice both renewals may already fit. Fold
+-- renewal, spend and the next timer into one comparison. Preserve the
+-- slower planner for waits, control, alternate strategies and cooldowns.
+local function funded(s,left,steps)
+    local c,u,e,r=s.cost,s.usable,s.energy,s.routeRegen or s.regen
+    if not c or not r or r<=0 or not e or not c.backstab or not c.strike or c.strike>=c.backstab
+        or not u.strike or not u.backstab or not (u.evis or s.low.evis) or not s.known.evis
+        or not s.known.strike or e<c.backstab or not c.slice or c.slice<r or c.strike<r
+        or not c.evis or c.evis<r or (steps~=1 and steps~=2) then return end
+    local pad=margin(s)
+    local renew=pad+(s.renewBuffer or 0)
+    if renew>1 then return end
+    local preferred=max(2,(c.backstab+c.slice-e)/r+renew)
+    if left<=preferred then return end
+    local extra=steps==2 and c.strike or 0
+    local spend=pad+(s.spendBuffer or 0)
+    local normal=max(3+steps,(c.backstab+extra+c.evis+c.strike+c.slice-e)/r+spend)
+    if spend>1 then return end
+    if left>normal then
+        s.buildBoundary=max(preferred,normal)
+        return "backstab"
+    end
+    local cheap=max(3+steps,(c.strike+extra+c.evis+c.strike+c.slice-e)/r+spend)
+    if left>cheap then
+        s.buildBoundary=max(cheap,2,(c.strike+c.slice-e)/r+renew)
+        return "strike"
+    end
+    s.buildBoundary=preferred
+    return "backstab"
+end
+
 local function regularBuild(s,cp,maintain,left)
     if shank(s) then return "shank", "ENERGY" end
     if cp == nil and (maintain or s.known.evis) then return nil, "UNKNOWN" end
@@ -807,6 +839,10 @@ function ns.Choose(s)
     -- use the exact same refresh checks, action prices and dagger deadlines.
     if s.memoPlan and s.planThreshold and cp and cp>0 and cp<s.planThreshold and not s.pace and cfg.strategy=="balanced"
         and not (s.ready.riposte or s.ready.blade or s.ready.shank or s.ready.rush or s.ready.cold) then
+        if maintain and left and s.snapshotBuilder=="backstab" then
+            local k=funded(s,left,s.planThreshold-cp)
+            if k then return k,"BUILD",k=="strike" and "DAGGER_PLAN" or nil end
+        end
         return regularBuild(s,cp,maintain,left)
     end
     local parry = ready(s, "riposte")

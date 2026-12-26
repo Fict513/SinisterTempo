@@ -119,7 +119,7 @@ local function modelFor(s,book,price)
     local low,avg,offLow,offHigh=stats.low,stats.avg,stats.offLow,stats.offHigh
     local model={margin=ns.ReactionFloor(s.config),evis=d.evis,strictFinish=s.short,
         speed=stats.speed,offSpeed=stats.offSpeed,swing=stats.swing,crit=stats.crit,depth=10,
-        mainSwingLow=low,mainSwing=avg,sliceScale=book.sliceScale,critBonus=book.critBonus,
+        offSwingLow=offLow,mainSwingLow=low,mainSwing=avg,sliceScale=book.sliceScale,critBonus=book.critBonus,
         secondsPerAction=1,calibration=ns.KillFactor()}
     if d.offhand and s.short and s.ready.shank and s.usable.shank
         and offLow then

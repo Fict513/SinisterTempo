@@ -1,0 +1,8 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.command("stage soft")
+m.db.audio=false ns.MaestroSound("risk",10) assert(#w.sounds==0)
+m.db.audio=true ns.MaestroSound("risk",12)
+assert(#w.sounds==1 and w.sounds[1]:match("Tap.ogg"))
+ns.MaestroSound("interrupt",12.1)
+assert(#w.sounds==1)
+w.clean() print("Opus audio passed.")

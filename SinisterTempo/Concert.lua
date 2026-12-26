@@ -78,6 +78,7 @@ function ns.ConcertCommand(cmd,arg)
     elseif arg~="" then return print("/stempo "..cmd) end
     ns.OpenStudio(cmd)
 end
+ns.venue={bar=bar,card=card,line=line,act=act,flip=flip}
 function ns.ConcertPages(pages)
     function pages.encoreView(p)
         local t=ns.EncoreSummary()
@@ -194,7 +195,7 @@ function ns.ConcertPages(pages)
             local row=t.rows[page] or t.rows[1]
             line(p,267,fmt("Fight %d   /   %.1fs recorded   ·   %.1f vs %.1f DPS   ·   %s vs %s",row.fight,row.observed,row.a,row.b,title(row.firstA),title(row.firstB)),"gold")
         else card(p,24,157,657,90,"No matched sample","Open a recorded event in Composer, edit build B, then select Batch to compare against the same equipped weapons.","blue") end
-        line(p,306,fmt("Skipped   /   %d missing models     %d weapon mismatches     %d invalid trials",t.missing,t.unmatched,t.rejected))
+        line(p,306,fmt("Skipped   /   %d missing models     %d build mismatches     %d invalid trials",t.missing,t.unmatched,t.rejected))
         line(p,345,"One sample per fight. Only build changes carry over. Target HP, Energy, points and encounter size come from the recording.",nil,61)
         bar(p,428,{{"bRun","Rerun","batch"..(t.move and " "..t.move or "")},{"bNext","Next pair",pick("batchPage",page%max(t.n,1)+1)},{"bEdit","Composer","composer"},{"bWhat","What if","whatif"},{"bRe","Timeline","rehearsal"}})
     end

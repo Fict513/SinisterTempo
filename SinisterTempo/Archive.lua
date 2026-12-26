@@ -44,6 +44,13 @@ local function apply(s,origin,edit,move)
     i.first=move
     return ns.LabRun(i)
 end
+local function compatible(a,b)
+    if a.pair~=b.pair or a.level~=b.level then return false end
+    for _,k in ipairs({"efficient","lethality","sliceTalent"}) do
+        if (a.talents or {})[k]~=(b.talents or {})[k] then return false end
+    end
+    return true
+end
 function ns.BatchCompare(move)
     if InCombatLockdown() or move and not moves[move] then return end
     local m=ns.maestro.mix
@@ -59,7 +66,7 @@ function ns.BatchCompare(move)
     for j=#fights,1,-1 do
         local s,r=first(fights[j])
         if not s then out.missing=out.missing+1
-        elseif not m or m.origin.pair~=s.pair or (not s.pair and m.source=="Practice data") then out.unmatched=out.unmatched+1
+        elseif not m or not compatible(m.origin,s) or (not s.pair and m.source=="Practice data") then out.unmatched=out.unmatched+1
         else
             local a=apply(s,m.origin,m.a)
             local b=apply(s,m.origin,m.b,move)

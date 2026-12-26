@@ -330,7 +330,10 @@ function ns.RecapObserve(s, reason, key, detail)
     -- Crossing a health boundary is not a settings change.
     local configured=s.baseShort
     if configured==nil then configured=s.short end
-    observeSetup(r, cfg, configured)
+    if not r.setup or cfg~=ns.db or configured~=r.lastShort or not r.defaultConfig or ns.settingsRevision~=r.revision then
+        observeSetup(r, cfg, configured)
+        r.lastShort,r.defaultConfig,r.revision=configured,cfg==ns.db,ns.settingsRevision
+    end
     r.kickEnd=reason=="INTERRUPT" and s.castEnd or nil
     observeHeal(r,s,reason)
     local prior = r.observation

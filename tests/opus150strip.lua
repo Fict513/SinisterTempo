@@ -1,0 +1,11 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.env.UnitLevel=function() return 24 end
+w.command("pathfinder coast")
+ns.JourneyXP(200,24)
+w.command("field hud")
+assert(ns.fieldHUD:IsShown() and not ns.fieldHUD.mouse)
+w.combat=true ns.ShowField()
+assert(not ns.fieldHUD:IsShown())
+w.combat=false w.command("field hud")
+assert(not ns.db.fieldHUD)
+w.clean() print("Opus strip passed.")

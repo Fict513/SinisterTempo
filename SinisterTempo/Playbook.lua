@@ -2,7 +2,11 @@
 -- comparisons supply a second line only. Encore is a separate opt-in.
 local _,ns=...
 local fmt,abs,min,max,floor,ceil=string.format,math.abs,math.min,math.max,math.floor,math.ceil
-local limit,minimum,week,retention=512,6,7*86400,21*86400
+local limit,minimum,week,retention=2048,6,7*86400,21*86400
+-- Summary reports use the whole archive. Limit in-combat comparisons to
+-- the newest examples for the exact loadout and enemy, even on a cache miss.
+local liveLimit,failureLimit=128,128
+local bySetup,watch
 local saved,run,prior,opening,traits,rejected,lastReason,cache,lastFinish,histogram
 local moves={"strike","backstab","shank","slice","evis","cheap","ambush","garrote","blade","rush","cold","riposte","kick"}
 local actions={strike="Sinister Strike",backstab="Backstab",evis="Eviscerate",slice="Slice and Dice",
@@ -77,9 +81,10 @@ local function signature(c)
     local lv=read(UnitLevel,"player")
     if not c.enabled or not c.adaptive or c.preset~="normal" or c.fight=="short" or c.held
         or not traits or not b or b.talentsPending or not integer(lv,1,100) or not integer(b.weaponID,1,1e9)
-        or not integer(b.offhandID or 0,0,1e9) or not b.known or not b.known.strike then return end
+        or not integer(b.weaponType,0,99) or not integer(b.offhandID or 0,0,1e9)
+        or not b.known or not b.known.strike then return end
     -- A protected off-hand result is not evidence of an empty slot.
-    if not GetInventoryItemID then return end
+    if read(GetInventoryItemID,"player",16)~=b.weaponID then return end
     local ok,off=pcall(GetInventoryItemID,"player",17)
     if not ok or not public(off) or (off or 0)~=(b.offhandID or 0) then return end
     local id={lv,b.weaponID,b.offhandID or 0,b.boot and 1 or 0,(b.flash or -1)+1,
@@ -123,7 +128,7 @@ end
 local function restore(x,now)
     if type(x)~="table" or not fresh(x,now) then return end
     local _,level=enemy(x.enemy)
-    if not level or not validSetup(x.setup,level)
+    if not level or not validSetup(x.setup,level) or x.family~=nil and not integer(x.family,0,99)
         or not integer(x.level,1,100) or not integer(x.pack,0,1)
         or not integer(x.energy,0,100) or not integer(x.max,1,1000) or not integer(x.points,0,5)
         or not integer(x.health,0,10) or not integer(x.fresh,9,10)
@@ -133,7 +138,7 @@ local function restore(x,now)
         or x.close~=nil and (x.close~="evis" and x.close~="strike" and x.close~="backstab" or type(x.quick)~="boolean")
         or x.close=="evis" and not integer(x.closeCP,1,5) or x.close~="evis" and x.closeCP~=nil
         or x.close==nil and x.quick~=nil then return end
-    local r={date=x.date,enemy=x.enemy,setup=x.setup,level=x.level,pack=x.pack,energy=x.energy,max=x.max,
+    local r={date=x.date,enemy=x.enemy,setup=x.setup,family=x.family,level=x.level,pack=x.pack,energy=x.energy,max=x.max,
         points=x.points,health=x.health,fresh=x.fresh,cp=x.cp,seconds=x.seconds,loss=x.loss,
         gap=x.gap,dps=x.dps,close=x.close,closeCP=x.closeCP,quick=x.quick,cooldown=x.cooldown,startCD=x.startCD}
     for _,k in ipairs(axes) do
@@ -144,25 +149,59 @@ local function restore(x,now)
         or (r.spender=="none")~=(r.cp==0) or (r.timing=="none")~=(r.cooldown==0)
         or (r.style~="none" and (r.pack==0 or r.startCD%2==0))
         or (r.style=="cleave")~=(r.pack==1 and r.cooldown%2==1) then return end
+    if ns.RestoreCrescendoRow and r.family then ns.RestoreCrescendoRow(r,x) end
     return r
+end
+local function indexRow(row)
+    local map=bySetup[row.setup] or {}
+    local list=map[row.enemy] or {}
+    bySetup[row.setup],map[row.enemy]=map,list
+    if #list==liveLimit then table.remove(list,1) end
+    list[#list+1]=row
+end
+local function unindex(row)
+    local map=bySetup[row.setup]
+    local list=map and map[row.enemy]
+    if not list then return end
+    for i=1,#list do
+        if list[i]==row then table.remove(list,i) break end
+    end
+    if #list==0 then map[row.enemy]=nil end
+    if not next(map) then bySetup[row.setup]=nil end
+end
+-- A failed attempt is a safety signal only. It must never enter kill,
+-- damage, time, Energy or comparison denominators as a successful pull.
+local function restoreFailure(x,now)
+    if type(x)~="table" or not fresh(x,now) or (x.kind~="death" and x.kind~="failed") then return end
+    local _,level=enemy(x.enemy)
+    if level and validSetup(x.setup,level) and integer(x.level,1,100) and integer(x.family,0,99) then
+        return {kind=x.kind,date=x.date,enemy=x.enemy,level=x.level,setup=x.setup,family=x.family}
+    end
 end
 function ns.InitPlaybook(reset)
     local x=ns.db.playbook
     saved,run,prior,opening,traits,cache,lastFinish=nil,nil,nil,nil,nil,nil,nil
-    rejected,lastReason,histogram=0,nil,{}
+    rejected,lastReason,histogram,bySetup,watch=0,nil,{},{},nil
     if ns.ResetEncore then ns.ResetEncore() end
     if not reset and type(x)=="table" and x.version==1 and type(x.enabled)=="boolean" and type(x.rows)=="table" then
         -- Version 1 rows keep their original meaning. Legacy saves have
         -- no explicit tie-break consent, even when recording was enabled.
-        saved={version=1,enabled=x.enabled,encore=x.enabled and x.encore==true,rows={}}
+        saved={version=1,enabled=x.enabled,encore=x.enabled and x.encore==true,rows={},failures={}}
         local now=clock()
         for i=max(1,#x.rows-limit+1),#x.rows do
             local row=restore(x.rows[i],now)
-            if row then saved.rows[#saved.rows+1]=row end
+            if row then saved.rows[#saved.rows+1]=row indexRow(row) end
+        end
+        if type(x.failures)=="table" then
+            for i=max(1,#x.failures-failureLimit+1),#x.failures do
+                local f=restoreFailure(x.failures[i],now)
+                if f then saved.failures[#saved.failures+1]=f end
+            end
         end
         if saved.enabled then traits=tree() end
     end
     ns.db.playbook=saved
+    if ns.InitCrescendo then ns.InitCrescendo(saved,x) end
 end
 
 local function reject(reason)
@@ -177,13 +216,40 @@ local changes={PLAYER_LEVEL_UP=true,PLAYER_EQUIPMENT_CHANGED=true,PLAYER_TALENT_
 local function grouped()
     return IsInGroup and read(IsInGroup)~=false
 end
+local function expireFailures(now)
+    local list=saved.failures
+    local kept=0
+    for i=1,#list do
+        if fresh(list[i],now) then kept=kept+1 list[kept]=list[i] end
+    end
+    for i=#list,kept+1,-1 do list[i]=nil end
+end
+local function failure(kind)
+    local r=watch
+    watch=nil
+    if not r or r.kill or r.pull~=ns.CurrentPull() or r.pull.mixed or r.row.pack~=0
+        or not numeric(GetTime()-r.at,1,180) or read(IsInGroup)~=false or read(UnitIsTapDenied,"target")~=false
+        or read(UnitLevel,"target")~=r.row.level or signature(ns.RotationConfig())~=r.setup then return end
+    if kind=="failed" and (r.pull.drops<1 or r.row.builder=="none" or not ns.ApexHealth("target")
+        or read(UnitIsDeadOrGhost,"target")~=false) then return end
+    local now=clock()
+    if not now then return end
+    expireFailures(now)
+    local list=saved.failures
+    if #list>=failureLimit then table.remove(list,1) end
+    list[#list+1]={kind=kind,date=now,enemy=r.row.enemy,level=r.row.level,setup=r.setup,family=r.row.family}
+    cache=nil
+end
 function ns.PlaybookEvent(event,arg)
     if not saved or not saved.enabled then return end
     if changes[event] then
+        if event=="PLAYER_DEAD" then failure("death") end
+        watch=nil
         prior,opening,cache,lastFinish=nil,nil,nil,nil
         if event~="PLAYER_DEAD" then traits=tree() end
         if run then reject("Setup, life or access changed.") end
     elseif event=="PLAYER_REGEN_DISABLED" then
+        watch=nil
         local previous=prior
         prior=nil
         local setup=signature(ns.RotationConfig())
@@ -194,12 +260,14 @@ function ns.PlaybookEvent(event,arg)
         lastFinish=nil
         run={setup=setup,at=GetTime(),hp=hp,prior=previous,spells={}}
     elseif event=="PLAYER_REGEN_ENABLED" then
+        failure("failed")
         if not traits then traits=tree() end
     elseif event=="PLAYER_TARGET_CHANGED" then
-        opening=nil
+        opening,watch=nil,nil
         if run then reject("Target changed during combat.") end
-    elseif run and (event=="UNIT_MAXHEALTH" or event=="UNIT_MAXPOWER") then
-        reject("Resource limits changed.")
+    elseif event=="UNIT_MAXHEALTH" or event=="UNIT_MAXPOWER" then
+        watch=nil
+        if run then reject("Resource limits changed.") end
     end
 end
 local function mask(t)
@@ -213,7 +281,7 @@ local function begin(r,p,s,now)
     local extra,cc,crowded=ns.ExtraAttacker(s.known.strike)
     if cc or crowded or not extra and ns.ExtraAttacker() then return reject("Uncertain second target.") end
     local start=mask(s.ready)
-    local row={setup=r.setup,enemy=p.key,level=level,pack=extra and 1 or 0,energy=floor(s.energy/10+.5),
+    local row={setup=r.setup,enemy=p.key,family=ns.book.weaponType,level=level,pack=extra and 1 or 0,energy=floor(s.energy/10+.5),
         max=s.maximum,points=s.cp,health=floor(r.hp*10+.5),fresh=floor(hp*10+.5),startCD=start,
         opener="plain",builder="none",spender="none",cp=0,policy="none",timing="none",style="none",cooldown=0}
     if opening and opening.enemy==p.key and opening.setup==r.setup and numeric(now-opening.at,0,1.25) then
@@ -222,12 +290,13 @@ local function begin(r,p,s,now)
     opening=nil
     if extra and start%2==1 then row.style="single" end
     local prior=r.prior
-    if prior and prior.row.setup==row.setup and prior.row.enemy==p.key and prior.row.level==level
+    if prior and prior.row.setup==row.setup and prior.row.family==row.family and prior.row.enemy==p.key and prior.row.level==level
         and prior.row.pack==row.pack and numeric(p.time-prior.kill,0,30) then
         prior.row.gap=p.time-prior.kill
         cache=nil
     end
     r.row,r.pull,r.prior=row,p,nil
+    watch=r
     return true
 end
 
@@ -360,15 +429,36 @@ local function better(a,b)
 end
 local function analyze(setup,goal,target)
     local now=clock()
-    if cache and cache.setup==setup and cache.goal==goal and (not cache.target or cache.target==target)
+    local family=ns.book and ns.book.weaponType
+    if cache and cache.setup==setup and cache.family==family and cache.goal==goal and cache.target==target
         and now and now>=cache.at and now<=cache.expiry then return cache end
     local groups,index={},{}
-    local data={setup=setup,goal=goal,target=target,at=now,expiry=math.huge,rows={},situations=0,kills=0,recent=0,enemies={}}
+    local data={setup=setup,family=family,goal=goal,target=target,at=now,expiry=math.huge,rows={},
+        live={},risks={},situations=0,kills=0,recent=0,enemies={}}
     if not saved or not setup or not now then return data end
-    for _,r in ipairs(saved.rows) do
-        if (not target or target==r.enemy) and r.setup==setup and fresh(r,now) then
+    local rows=saved.rows
+    if target then
+        rows=bySetup[setup] and bySetup[setup][target] or {}
+        for _,f in ipairs(saved.failures) do
+            if f.setup==setup and f.family==family and f.enemy==target and integer(f.date,now-week,now) then
+                local risk=data.risks[f.level] or {deaths=0,failed=0,clean=0,since=0}
+                data.risks[f.level]=risk
+                local reason=f.kind=="death" and "deaths" or "failed"
+                risk[reason]=risk[reason]+1
+                risk.since=max(f.date,risk.since)
+                data.expiry=min(data.expiry,f.date+week)
+            end
+        end
+    end
+    for _,r in ipairs(rows) do
+        if r.setup==setup and (not r.family or r.family==family) and fresh(r,now) then
             local age=now-r.date
             local recent=age<=week
+            if recent and target and r.family==family then
+                data.live[#data.live+1]=r
+                local risk=data.risks[r.level]
+                if risk and r.pack==0 and r.date>risk.since then risk.clean=risk.clean+1 end
+            end
             data.expiry=min(data.expiry,r.date+(recent and week or age<=2*week and 2*week or retention))
             local key=description(r)
             local enemy=data.enemies[key]
@@ -379,6 +469,10 @@ local function analyze(setup,goal,target)
             end
             enemy.count,data.kills=enemy.count+1,data.kills+1
             if recent then data.recent=data.recent+1 end
+            if recent and not target then
+                enemy.recent=enemy.recent or {}
+                enemy.recent[#enemy.recent+1]=r
+            end
             enemy.times[#enemy.times+1]=r.seconds
             data.last=key
             if recent and r.close then
@@ -542,6 +636,7 @@ local function closingReport(r,s,key)
     s.playbookFinish=result
     return result
 end
+ns.PersonalClosingReport=closingReport
 local function close(r,s,key,reason,now)
     local m=s.model
     if not m or not m.minimum or not s.short or s.environment~="field" or r.row.pack~=0
@@ -628,9 +723,31 @@ local function matched(r,s,reason,now)
         if not begin(r,p,s,now) then return end
         r.data=analyze(r.setup,ns.Goal(s),p.key)
         r.history=r.data.enemies[description(r.row)]
+        local risk=r.data.risks[r.row.level]
+        if risk and risk.clean<(risk.deaths>0 and 6 or 3) then r.caution=risk end
     end
     if (s.cleaveWindow or s.extraRisk) and r.row.pack==0 then return reject("Extra attacker joined.") end
     return true
+end
+-- Crescendo sees only observations on this target with the same start
+-- bands, opener and setup. Fail closed if the source expires mid-pull.
+function ns.CrescendoPull(s,now)
+    local r=run
+    if not r or not saved or not saved.enabled then return end
+    ns.TrackSetup(s,now)
+    if not matched(r,s,"BUILD",now) or r.row.pack~=0 or r.pull.firstThreat
+        or read(IsInGroup)~=false or read(UnitIsTapDenied,"target")~=false
+        or read(UnitLevel,"target")~=r.row.level or ns.ExtraAttacker()
+        or ns.book.weaponType~=r.row.family or not integer(clock(),r.data.at or 1e11,r.data.expiry) then return end
+    local fraction,hp=ns.ApexHealth("target")
+    if not fraction or fraction~=r.pull.hp or hp~=s.targetHP then return end
+    if not r.peers then
+        r.peers={}
+        for _,row in ipairs(r.data.live) do
+            if sameStart(row,r.row) and row.opener==r.row.opener then r.peers[#r.peers+1]=row end
+        end
+    end
+    return r
 end
 -- ReadDecision normally records the setup later in this same update.
 -- Capture it here only for a potential first-builder tie. Check every
@@ -641,7 +758,8 @@ function ns.PlaybookCandidate(s,now)
     ns.TrackSetup(s,now)
     if not matched(r,s,"BUILD",now) then return end
     local row=r.row
-    if not r.history or row.pack~=0 or row.builder~="none" or row.spender~="none" or row.cooldown~=0
+    if not r.history or r.caution or not integer(clock(),r.data.at or 1e11,r.data.expiry)
+        or row.pack~=0 or row.builder~="none" or row.spender~="none" or row.cooldown~=0
         or row.points~=s.cp or row.energy~=floor(s.energy/10+.5) or r.pull.firstThreat or r.pull.drops~=0
         or not numeric(now-r.at,0,1.25) or read(IsInGroup)~=false or read(UnitIsTapDenied,"target")~=false
         or read(UnitLevel,"target")~=row.level or not numeric(ns.ApexHealth("target"),.9,1)
@@ -687,7 +805,11 @@ function ns.PlaybookDecision(s,key,reason,now)
         s.playbookCue,s.playbookReason=s.encoreCue,s.encoreReason
         return
     end
-    if not close(r,s,key,reason,now) then advice(r,s,key,reason,now) end
+    if r.caution then return end
+    if not close(r,s,key,reason,now) and not s.crescendoKey then advice(r,s,key,reason,now) end
+    if s.crescendoReason and key==s.crescendoKey and reason==s.crescendoAction then
+        s.playbookCue,s.playbookReason=s.crescendoCue,s.crescendoReason
+    end
 end
 function ns.PlaybookCast(id,s,now)
     if not saved or not saved.enabled then return end
@@ -704,6 +826,7 @@ function ns.PlaybookCast(id,s,now)
     if not move or not r.pull or r.pull~=ns.CurrentPull() or r.pull~=s.trialPull
         or not numeric(now-s.trialTime,0,1.25) or r.kill then return reject("Cast could not be verified.") end
     local row=r.row
+    if ns.CrescendoCast then ns.CrescendoCast(r,s,move,now) end
     if move=="strike" or move=="backstab" then
         if row.builder=="none" then row.builder=move end
     elseif move=="evis" or move=="slice" then
@@ -734,6 +857,7 @@ function ns.PlaybookKill(p,now)
         or r.row.builder=="none" or (r.row.pack==0 and ns.ExtraAttacker()) then return reject("Need one complete, comparable kill.") end
     local row=r.row
     row.seconds,row.loss,r.kill=now-p.time,100*(r.hp-hp),now
+    if ns.CrescendoKill then ns.CrescendoKill(r,now) end
     if row.close then row.quick=numeric(now-r.predicted,0,.8) end
     if r.save and numeric(now-r.save,.12,1.5) then
         row.policy=r.spendAt and "spend" or "reserve"
@@ -751,14 +875,17 @@ function ns.PlaybookEnd(last)
     r.row.date=now
     local row=restore(r.row,now)
     if not row then return reject("Incomplete measurements.") end
+    expireFailures(now)
     local rows=saved.rows
     local kept=0
     for i=1,#rows do
-        if fresh(rows[i],now) then kept=kept+1 rows[kept]=rows[i] end
+        if fresh(rows[i],now) then kept=kept+1 rows[kept]=rows[i] else unindex(rows[i]) end
     end
     for i=#rows,kept+1,-1 do rows[i]=nil end
-    if #rows>=limit then table.remove(rows,1) end
+    if #rows>=limit then unindex(table.remove(rows,1)) end
     rows[#rows+1]=row
+    indexRow(row)
+    if ns.CrescendoEnd then ns.CrescendoEnd(r) end
     prior={row=row,kill=r.kill,at=r.at}
     cache=nil
 end
@@ -785,19 +912,27 @@ end
 local function historyStats(result,now,setup)
     local builds={}
     if saved then
+        for _,f in ipairs(saved.failures) do
+            if fresh(f,now) and setup==f.setup and ns.book.weaponType==f.family then
+                result.failures=result.failures+1
+                if f.kind=="death" then result.deaths=result.deaths+1 end
+            end
+        end
         for i=#saved.rows,1,-1 do
             local r=saved.rows[i]
             if fresh(r,now) then
                 result.stored=result.stored+1
-                local b=builds[r.setup]
+                local id=r.setup.."#"..(r.family or "")
+                local b=builds[id]
                 if not b then
                     -- Anonymous setup numbers are local to this report.
                     -- Do not hand the UI saved rows or a raw trait stamp.
                     local level,main,off=r.setup:match("^(%d+)%.(%d+)%.(%d+)%.")
                     result.builds=result.builds+1
                     b={index=result.builds,level=tonumber(level),main=tonumber(main),off=tonumber(off),
-                        active=r.setup==setup,count=0,recent=0}
-                    builds[r.setup]=b
+                        active=r.setup==setup and (not r.family or r.family==ns.book.weaponType),
+                        family=r.family,count=0,recent=0}
+                    builds[id]=b
                     result.buildRows[b.index]=b
                 end
                 b.count=b.count+1
@@ -882,20 +1017,47 @@ local function experiment(t,entry,c,goal,pick)
         t.experiment=fmt("Try %s as the first builder if usable.",best.countA<best.countB and "Backstab" or "Sinister Strike")
     end
 end
-function ns.PlaybookSummary()
+-- Show actual first spenders at each threshold. These descriptive rows
+-- are never a vote for a live action. Live comparisons additionally
+-- require the same resources and available actions at the decision.
+local function firstSpenders(entry)
+    local out={}
+    local peers=entry and entry.recent
+    local sample=peers and peers[#peers]
+    for cp=1,5 do
+        local slice,times,cycles=0,{},{}
+        for _,r in ipairs(peers or {}) do
+            if r.cp==cp and sameStart(r,sample) and r.builder==sample.builder and r.opener==sample.opener
+                and r.cooldown==sample.cooldown and r.timing==sample.timing then
+                if r.spender=="slice" then slice=slice+1
+                elseif r.spender=="evis" then
+                    times[#times+1]=r.seconds
+                    if r.gap then cycles[#cycles+1]=r.seconds+r.gap end
+                end
+            end
+        end
+        out[cp]={cp=cp,evis=#times,slice=slice,seconds=distribution(times).median,
+            cycles=#cycles,cycle=distribution(cycles).median}
+    end
+    return out
+end
+function ns.PlaybookSummary(expectedSetup)
     local result={enabled=saved and saved.enabled or false,kills=0,situations=0,rejected=rejected or 0,
         encore=saved and saved.enabled and saved.encore==true or false,histogram={},stored=0,builds=0,buildRows={},recent=0,capacity=limit,
+        failures=0,deaths=0,stale=0,liveLimit=liveLimit,finishers={},
         lastReason=lastReason,headline="Personal playbook is off.",confidence="Off",rows={},enemies={},
         detail="Opt in to compare similar solo kills.",nextStep="Use /stempo playbook on.",
-        evidence="Up to 512 pulls for this character, retained for 21 days.",
+        evidence="Up to 2048 pulls for this character, retained for 21 days.",
         deficit="Need six matched pulls per choice, three this week.",experiment="Start with a fresh solo pull.",
         finish=lastFinish or "Finishes need six recent casts on similar enemies."}
     local c=result.enabled and ns.RotationConfig()
     local setup=c and signature(c)
+    result.contextMatches=not expectedSetup or setup==expectedSetup
     historyStats(result,saved and clock(),setup)
     if not result.enabled then return result end
     local data=analyze(setup,ns.Goal({config=c}))
     result.kills,result.situations,result.recent=data.kills,data.situations,data.recent
+    result.stale=data.kills-data.recent
     result.headline,result.confidence="Learning this setup","Learning"
     result.detail=fmt("%d clean kills · %d situations · %d skipped",data.kills,data.situations,result.rejected)
     result.nextStep=setup and "Vary one choice on similar pulls. Aim for six each." or "Check Adaptive, gear, talents and Leveling or Long mode."
@@ -911,6 +1073,7 @@ function ns.PlaybookSummary()
         return a.situation<b.situation
     end)
     local info=data.enemies[situation]
+    result.finishers=firstSpenders(info)
     if info then
         result.evidence=fmt("%s · %d kills · median %.1fs",situation,info.count,distribution(info.times).median)
     end
@@ -943,15 +1106,16 @@ function ns.PlaybookCommand(arg)
         ns.InitPlaybook(true)
         return print("Personal playbook cleared and turned off.")
     elseif arg=="on" or arg=="off" then
-        if not saved and arg=="on" then saved={version=1,rows={}} ns.db.playbook=saved end
+        if not saved and arg=="on" then saved={version=1,rows={},failures={}} ns.db.playbook=saved end
         if saved then saved.enabled=arg=="on" end
         if saved and not saved.enabled then
-            saved.encore=false
+            saved.encore,saved.crescendo=false,nil
+            if ns.InitCrescendo then ns.InitCrescendo(saved) end
             if ns.ResetEncore then ns.ResetEncore() end
         end
-        run,prior,opening,cache,lastFinish=nil,nil,nil,nil,nil
+        run,prior,opening,cache,lastFinish,watch=nil,nil,nil,nil,nil,nil
         traits=arg=="on" and tree() or nil
-        print(arg=="on" and "Playbook on. Save up to 512 clean pulls for 21 days on this character." or "Playbook off. Saved pulls retained.")
+        print(arg=="on" and "Playbook on. Save up to 2048 clean pulls and 128 failed attempts for 21 days on this character." or "Playbook off. Saved pulls retained.")
     elseif arg~="" and arg~="status" and arg~="list" then
         print("/stempo playbook on, off, status, list or reset")
         print("Use Adaptive and Leveling or Long mode. Pull fresh solo NPCs under the same conditions.")
@@ -964,6 +1128,7 @@ function ns.PlaybookCommand(arg)
     print(v.detail)
     print(v.evidence)
     print(v.storage)
+    if v.enabled then print(fmt("%d older than one week · %d failed attempts including %d deaths on this setup.",v.stale,v.failures,v.deaths)) end
     if v.metrics then print(v.metrics) end
     if v.lastReason then print("Last skip   "..v.lastReason) end
     if v.enabled then

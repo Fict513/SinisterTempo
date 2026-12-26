@@ -1,0 +1,8 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+local c=ns.StageExport()
+assert(c:match("^st14%."))
+w.command("stage soft")
+local _,extra=ns.ReadStage(c)
+ns.ApplyStage(extra)
+assert(ns.db.stage.soft and ns.db.stage.swingX==0 and not ns.db.stage.swings)
+w.clean() print("Opus migration passed.")

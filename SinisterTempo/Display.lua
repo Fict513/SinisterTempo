@@ -40,6 +40,7 @@ alternative.PREPARE=alternative.WAIT
 alternative.HEAL={0.4,1,1}
 alternative.SAVING={0.57,0.83,1}
 local themes={
+    dawn={BUILD={1,.81,.51},SPEND={1,.48,.5},REFRESH={.42,.93,.91},BURST={1,.96,.72},ENERGY={1,.77,.34}},
     jade={BUILD={.39,.96,.76},SPEND={1,.89,.48},REFRESH={.4,.78,1},BURST={1,.71,.39},ENERGY={.46,1,.8}},
     orchid={BUILD={.8,.64,1},SPEND={1,.58,.77},REFRESH={.66,.86,1},BURST={1,.84,.61},ENERGY={.82,.74,1}},
     frost={BUILD={.53,.89,1},SPEND={.88,.77,1},REFRESH={.45,1,.92},BURST={.98,.98,1},ENERGY={.53,.81,1}},
@@ -280,7 +281,7 @@ local function showEffects(s,reason,texture)
     -- Never read a bar back. Use only values already filtered by Snapshot.
     local points, power, maximum = s.cp, s.energy, s.maximum
     local active = false
-    if cfg.motion and cfg.smooth and (reason=="BUILD" or reason=="SPEND" or reason=="REFRESH")
+    if cfg.motion and cfg.smooth and (reason=="BUILD" or reason=="SPEND" or reason=="REFRESH" or reason=="WAIT" and s.veto)
         and power and priorEnergy and maximum==priorMax and frame:IsShown() then
         if lastID~=texture then settleName(settleDuration) end
         if settle then active=true end
@@ -294,11 +295,11 @@ local function showEffects(s,reason,texture)
         -- An unchanged public CP count needs no native bar writes. Opaque
         -- readings always use the direct widget path and clear this cache.
         local same=points~=nil and points==priorCP and not s.switchOnly
-        local cpShown,energyShown=ns.DrawResources(pips,energy,ease,s.switchOnly,same)
+        local cpShown,energyShown=ns.DrawResources(pips,energy,ease,s.switchOnly,same,power,maximum)
         if not same then pointTrack:SetShown(cpShown and cfg.style=="ornate") end
         if not cpShown then points=nil end
         if not energyShown then power=nil end
-        if cfg.motion then
+        if cfg.motion and (not same or flashes[1] or flashes[2] or flashes[3] or flashes[4] or flashes[5]) then
             for i=1,5 do
                 if not points or i>points then
                     if flashes[i] then
@@ -511,7 +512,7 @@ function ns.Layout()
     castFill:SetHeight(math.max(2,px(5)))
     castLine:SetSize(math.max(1,px(1)),px(9))
     typeSize(clockText,math.max(10,px(12)))
-    local keySize=math.max(10,px(11))
+    local keySize=math.max(10,px(db.stage and db.stage.large and 16 or 11))
     badge:SetHeight(keySize+math.max(4,px(5)))
     typeSize(binding,keySize)
     place(title,"BOTTOM",metal,"TOP",0,clearance)

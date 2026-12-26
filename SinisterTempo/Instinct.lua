@@ -10,6 +10,8 @@ local lessons={
 local offensive={BUILD=true,SPEND=true,HASTE=true,BURST=true,ENERGY=true}
 local function advice(s,reason,detail)
     if s.threatWarning then return ns.L.aggro end
+    if s.crescendoCue then return s.crescendoCue end
+    if s.jointClose and reason=="SAVE" then return "Both swings due · check health" end
     if s.momentumWake then return "Check after the next swing" end
     if s.pooling then return "Keep Energy for a likely Kick" end
     if reason=="SPEND" and s.cp==5 then return "Spend before wasting points" end
@@ -22,8 +24,8 @@ local function advice(s,reason,detail)
 end
 
 -- Attach the explanation to the actual displayed decision, never a rejected route.
-function ns.ReadDecision(s,key,reason,detail)
-    ns.TrackSetup(s,GetTime())
+function ns.ReadDecision(s,key,reason,detail,now)
+    if ns.CurrentPull() then ns.TrackSetup(s,now or GetTime()) end
     local p=s.encounterPlan
     local label="Guidance"
     s.nextMove,s.previewPlan,s.shadowNext=nil,nil,nil
@@ -39,11 +41,17 @@ function ns.ReadDecision(s,key,reason,detail)
                     label="Rechecking"
                 else
                     s.previewPlan,s.nextMove=p,ns.book.labels[nextKey] or nextKey
+                    if ns.db.layoutMode~="minimal" then ns.FundingTrace(s,p) end
                 end
             end
         end
     elseif reason=="INTERRUPT" or reason=="DEFEND" or reason=="SWITCH" then label="Priority" end
     s.confidence=label
+    if label=="Guidance" and reason=="BUILD" and not detail and not s.threatWarning and not s.crescendoCue
+        and not s.momentumWake and not s.pooling and s.energy~=s.maximum then
+        s.insight="Guidance  ·  Build a combo point"
+        return
+    end
     s.insight=label.."  ·  "..advice(s,reason,detail)
 end
 
@@ -65,7 +73,7 @@ local function create(parent)
     h.track:SetColorTexture(.18,.13,.25,.92)
     h.pulse=root:CreateTexture(nil,"ARTWORK")
     h.pulse:SetColorTexture(.35,.87,.68,.96)
-    for i=1,2 do
+    for i=1,4 do
         local tile=CreateFrame("Frame",nil,root)
         tile:EnableMouse(false)
         local edge=tile:CreateTexture(nil,"BACKGROUND")
@@ -92,7 +100,7 @@ local function animate(root)
         hud.due=nil
         return
     end
-    local px=math.max(1,math.floor((1-left/hud.period)*hud.width))
+    local px=ns.db.motion and math.max(1,math.floor((1-left/hud.period)*hud.width)) or hud.width
     if px~=hud.filled then hud.pulse:SetWidth(px) hud.filled=px end
 end
 local function momentum(h,s,side,factor,parent)
@@ -129,6 +137,7 @@ local function momentum(h,s,side,factor,parent)
     end
 end
 function ns.HideInstinct()
+    if ns.HideSwingBars then ns.HideSwingBars() end
     if hud then hud.root:SetScript("OnUpdate",nil) hud.root:Hide() end
 end
 function ns.ShowInstinct(parent,s)
@@ -156,7 +165,7 @@ function ns.ShowInstinct(parent,s)
         hud.note:ClearAllPoints()
         hud.note:SetPoint(near,parent,far,side*24*factor+v.noteX,v.noteY)
         hud.note:SetFont(STANDARD_TEXT_FONT,math.floor(13*factor+.5),"OUTLINE")
-        for i=1,2 do
+        for i=1,4 do
             local t=hud[i]
             t.tile:SetSize(size,size)
             t.tile:ClearAllPoints()
@@ -177,12 +186,12 @@ function ns.ShowInstinct(parent,s)
         elseif urgent then hud.note:SetTextColor(1,.55,.32) else hud.note:SetTextColor(.91,.82,1) end
         hud.note:SetText(custom or s.insight or "")
     end
-    local count=(mode=="advanced" or mode=="momentum") and 2 or mode=="predictive" and 1 or 0
+    local count=(mode=="advanced" or mode=="momentum") and 4 or mode=="predictive" and 1 or 0
     count=math.min(count,settings and settings.limit or 2,p and (p.safeCount or 1)-1 or 0)
-    for i=1,2 do
+    for i=1,4 do
         local t=hud[i]
         local k=i<=count and p and p.steps[i+1]
-        if k and s.known[k] and ns.book.icons[k] then
+        if k and s.known[k] and ns.book.icons[k] and (i==1 or not ns.VirtuosoTrust or ns.VirtuosoTrust(k)) then
             ns.StageMotion(t.tile,t.texture~=ns.book.icons[k])
             if t.texture~=ns.book.icons[k] then t.texture=ns.book.icons[k] t.icon:SetTexture(t.texture) end
             local time=(p.timedCount or 1)>=i+1 and p.times and p.times[i+1]
@@ -190,7 +199,9 @@ function ns.ShowInstinct(parent,s)
             local text=i==1 and "Next" or "Then"
             if mode=="advanced" or mode=="momentum" then
                 if time then text=("+%.1fs"):format(time) end
-                if cost and cost>0 then text=text..("  %dE"):format(cost) end
+                local a=p.funding and p.funding[i+1]
+                if a and settings.limit>2 then text=text..("  >%dE"):format(a.energy)
+                elseif cost and cost>0 then text=text..("  %dE"):format(cost) end
             end
             t.label:SetText(text)
             t.tile:Show()
@@ -199,6 +210,7 @@ function ns.ShowInstinct(parent,s)
             t.tile:Hide()
         end
     end
+    if mode=="momentum" or mode=="advanced" then ns.ShowSwingBars(parent,s,side,factor) else ns.HideSwingBars() end
     hud.root:Show()
 end
 

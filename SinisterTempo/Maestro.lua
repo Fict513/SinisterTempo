@@ -16,7 +16,7 @@ local function valid(r)
 end
 function ns.InitMaestro(reset)
     local old=type(ns.db.maestro)=="table" and ns.db.maestro or {}
-    local db={schema=1,limit=(old.limit==0 or old.limit==1) and old.limit or 2,
+    local db={schema=1,limit=(old.limit==0 or old.limit==1 or old.limit==3 or old.limit==4) and old.limit or 2,
         side=(old.side=="left" or old.side=="right") and old.side or "auto",
         audio=old.audio==true,hover=old.hover==true,route=routeName(old.route),routes={}}
     if not reset and old.schema==1 and type(old.routes)=="table" then
@@ -114,10 +114,12 @@ function ns.MaestroRoutes()
     return list
 end
 function ns.MaestroEvent(event)
+    if ns.EndArrange and (event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_LOGOUT" or event=="ADDON_RESTRICTION_STATE_CHANGED") then ns.EndArrange() end
     if not m then return end
     if event=="PLAYER_EQUIPMENT_CHANGED" or event=="PLAYER_LEVEL_UP" or event=="TRAIT_CONFIG_UPDATED" or event=="PLAYER_SPECIALIZATION_CHANGED" or event=="CHARACTER_POINTS_CHANGED"
         or event=="PLAYER_TALENT_UPDATE" or event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_ENTERING_WORLD" then
         if ns.ResetOutfit then ns.ResetOutfit() end
+        m.swap,m.trials=nil,nil
         m.batch,m.combination,m.lastCast=nil,nil,nil
         m.armory,m.mix,m.scores,m.enemies,m.latest,m.selected=nil,nil,{},{},nil,nil
         if event=="PLAYER_EQUIPMENT_CHANGED" then m.checks.gear=true end
@@ -132,7 +134,7 @@ function ns.MaestroSound(kind,now)
     m.sound=kind
     if sounds[kind] and (not ns.db.stage or ns.db.stage[kind]) and now>=(m.quiet or 0) then
         m.quiet=now+1.25
-        pcall(PlaySoundFile,"Interface\\AddOns\\SinisterTempo\\Media\\"..sounds[kind]..".ogg","SFX")
+        pcall(PlaySoundFile,"Interface\\AddOns\\SinisterTempo\\Media\\"..(ns.db.stage and ns.db.stage.soft and "Tap" or sounds[kind])..".ogg","SFX")
     end
 end
 function ns.MaestroDecision(s,key,reason,now)

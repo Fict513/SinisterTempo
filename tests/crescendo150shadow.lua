@@ -1,0 +1,16 @@
+local make=dofile("tests/crescendo150client.lua")
+local w=make()
+w.seed()
+for i=1,5 do
+    local s=w.mid()
+    assert(w.icon()==2098 and not s.crescendoKey and s.plan and not s.planSuperseded)
+    assert(w.status().checks==i-1 and w.status().why:find("Shadow only"))
+    w.complete(1752,10,5)
+end
+w.command("crescendo on")
+assert(w.mid().crescendoKey=="strike")
+w.complete(1752,10,5)
+w.command("crescendo off")
+assert(not w.mid().crescendoKey and w.icon()==2098)
+w.finish()
+print("Shadow observations leave the actual icon and forecast in place until explicit live consent.")

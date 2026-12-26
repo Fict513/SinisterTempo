@@ -1,0 +1,15 @@
+local make=dofile("tests/crescendo150client.lua")
+local w=make()
+w.qualified()
+local s=w.mid()
+assert(s.crescendoKey)
+local thenTime=w.env.GetServerTime()
+w.clock=thenTime+8*86400
+assert(not w.refresh().crescendoKey)
+assert(w.status().stale==27 and w.ns.PlaybookSummary().recent==0)
+w.finish()
+w.clock=thenTime+22*86400
+w.ns.InitPlaybook()
+assert(w.ns.PlaybookSummary().stored==0 and not w.mid().crescendoKey)
+w.finish()
+print("Evidence expiring during combat stops personal advice immediately. Old rows age out of the archive.")

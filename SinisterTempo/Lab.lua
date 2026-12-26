@@ -137,7 +137,7 @@ end
 -- Later specials use a half-unit carry for each rate, accruing one event
 -- per whole unit. Crit and white hits use their means throughout. This is
 -- a bounded sensitivity comparison, not a measured distribution of deaths.
-local function replay(c,strategy,forced,a,b)
+local function replay(c,strategy,forced,a,b,roll)
     -- Keep modeled damage totals, but never infer player death from target HP.
     local playerHP=c.riskKnown and c.playerHP or math.huge
     local aggressive,safe=strategy=="aggressive",strategy=="survival"
@@ -198,12 +198,14 @@ local function replay(c,strategy,forced,a,b)
     local function coat(kind,chance)
         if hp<=eps or chance<=0 then return end
         if kind=="instant" then
-            damage(.20*chance*c.poisonHit,true)
+            if not roll then damage(.20*chance*c.poisonHit,true)
+            elseif roll()<.20 then damage(c.poisonHit,true) end
         elseif kind=="deadly" then
             -- Mean doses, four three-second ticks per dose, refreshed on
             -- contact. Faster hands reach the five-dose ceiling earlier.
+            if roll and roll()>=.30 then return end
             if charges==0 then dotAt=now+3 end
-            charges,dotEnd=min(5,charges+.30*chance),now+12
+            charges,dotEnd=min(5,charges+(roll and 1 or .30*chance)),now+12
         end
     end
     local function settle()
@@ -228,7 +230,10 @@ local function replay(c,strategy,forced,a,b)
         local bonus=build and c.bonus or 0
         trials=trials+1
         local miss,extra
-        if trials<=2 then
+        if roll then
+            miss=roll()<c.avoid
+            extra=not miss and build and roll()<bonus
+        elseif trials<=2 then
             local branch=trials==1 and a or b
             miss,extra=branch==2,branch==3
             r.weight=r.weight*(miss and c.avoid or landed*(extra and bonus or 1-bonus))
@@ -246,6 +251,7 @@ local function replay(c,strategy,forced,a,b)
         local crit=cold>now+eps and 1 or c.crit
         cold=0
         if miss then r.avoids=r.avoids+1 return end -- No assumed refund.
+        if roll then crit=roll()<crit and 1 or 0 end
         if build then
             damage(c[k]*(1+crit*(1+.1*c.talents.lethality)))
             coat(c.poison,1)
@@ -290,14 +296,22 @@ local function replay(c,strategy,forced,a,b)
         elseif fighting and mainLeft<=eps then
             mainLeft=c.speed
             r.swings=r.swings+1
-            damage(c.main*landed*(1+c.crit))
-            coat(c.poison,landed)
+            if not roll or roll()>=c.avoid then
+                local hit=roll and 1 or landed
+                local crit=roll and (roll()<c.crit and 1 or 0) or c.crit
+                damage(c.main*hit*(1+crit))
+                coat(c.poison,hit)
+            end
             settle()
         elseif fighting and offLeft and offLeft<=eps then
             offLeft=c.offSpeed
             r.swings=r.swings+1
-            damage(c.off*landed*(1+c.crit))
-            coat(c.offPoison,landed)
+            if not roll or roll()>=c.avoid then
+                local hit=roll and 1 or landed
+                local crit=roll and (roll()<c.crit and 1 or 0) or c.crit
+                damage(c.off*hit*(1+crit))
+                coat(c.offPoison,hit)
+            end
             settle()
         elseif now>=c.seconds-eps then break
         else
@@ -354,7 +368,7 @@ local function replay(c,strategy,forced,a,b)
     end
     if forced and r.actions==0 then return nil,"First move did not fit" end
     -- A short fight may end before either trial. Count unused paths once.
-    if (trials<1 and a~=1) or (trials<2 and b~=1) then return end
+    if not roll and ((trials<1 and a~=1) or (trials<2 and b~=1)) then return end
     r.seconds,r.energy,r.cp,r.trials=now,energy,cp,trials
     return r
 end
@@ -448,4 +462,37 @@ function ns.LabCompare(i)
         if comparison.whatIf then append(comparison.whatIf) end
     end
     return comparison
+end
+
+-- Reproducible independent trials. A local stream avoids changing any
+-- other addon's math.random state. Cap each explicit, out-of-combat job.
+function ns.SampleLab(i,n,seed)
+    if InCombatLockdown and InCombatLockdown() then return nil,"Combat" end
+    if not valid(n,8,256,true) or not valid(seed,1,2147483646,true) then return nil,"Invalid trials" end
+    local c,err=prepare(i)
+    if not c then return nil,err end
+    if i.first then
+        local ok,why=run(c,c.strategy,i.first,"verify")
+        if not ok then return nil,why end
+    end
+    local state=seed
+    local function roll()
+        state=state*48271%2147483647
+        return state/2147483647
+    end
+    local data={n=n,seed=seed,clear=0,riskKnown=c.riskKnown,risk=0,damage=0,poison=0,seconds=0,dps=0,avoids=0}
+    local sorted={}
+    for k=1,n do
+        local r,why=replay(c,c.strategy,i.first,nil,nil,roll)
+        if not r then return nil,why end
+        data.clear,data.risk=data.clear+r.clear,data.risk+r.risk
+        data.seconds,data.damage=data.seconds+r.seconds,data.damage+r.damage
+        data.poison,data.avoids=data.poison+r.poisonDamage,data.avoids+r.avoids
+        sorted[k]=r.damage/max(1,r.seconds)
+        data.dps=data.dps+sorted[k]
+    end
+    for _,k in ipairs({"clear","risk","seconds","damage","poison","avoids","dps"}) do data[k]=data[k]/n end
+    table.sort(sorted)
+    data.low,data.median,data.high=sorted[math.ceil(n*.1)],(sorted[math.floor((n+1)/2)]+sorted[math.ceil((n+1)/2)])/2,sorted[math.ceil(n*.9)]
+    return data
 end

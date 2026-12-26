@@ -51,7 +51,7 @@ local function snapshot(source)
     -- Older profiles keep the character's preferences for missing fields.
     if source.layoutMode~=nil then
         local mode=source.layoutMode
-        if mode~="minimal" and mode~="predictive" and mode~="advanced" and mode~="training" and mode~="momentum" then return end
+        if mode~="minimal" and mode~="predictive" and mode~="advanced" and mode~="training" and mode~="momentum" and mode~="apex" and mode~="compact" then return end
         copy.layoutMode=mode
     end
     if source.goal~=nil then

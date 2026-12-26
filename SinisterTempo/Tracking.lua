@@ -23,6 +23,11 @@ function ns.EndClock(start)
     local finish=ns.Clock()
     if not finish or finish<start then return end
     local dt=finish-start
+    if ns.monitor then
+        local d=ns.monitor
+        d.frames=d.frames+1
+        if dt>.50 then d.overruns=d.overruns+1 end
+    end
     if ns.ApexBudget then ns.ApexBudget(dt) end
     if ns.VirtuosoCost then ns.VirtuosoCost(dt) end
     stats.cpu,stats.max,stats.count=stats.cpu+dt,max(dt,stats.max),stats.count+1
@@ -147,6 +152,9 @@ function ns.MeasureXP()
     if ns.ApexXP and xp.reported and xp.total>xp.reported then ns.ApexXP(xp.total-xp.reported,now) end
     xp.reported=xp.total
     xp.value,xp.cap,xp.level=value,cap,level
+end
+function ns.XPProgress()
+    if xp then return xp.value,xp.cap,xp.level end
 end
 function ns.XPRate()
     if xp and GetTime()-xp.start>=60 then return xp.total*3600/(GetTime()-xp.start) end

@@ -22,7 +22,7 @@ end
 -- checked either spell's individual range and cooldown. Require both.
 local function ready(s,k)
     local id=s.known[k]
-    local price=s.model[k.."Cost"]
+    local price=k=="slice" and s.cost and s.cost.slice or s.model[k.."Cost"]
     if not id or not ns.book.icons[k] or not ns.book.rankTrusted or ns.book.rankTrusted[k]~=true
         or s.usable[k]~=true or s.low[k] or s.ready[k]==false
         or not positive(price) or price>s.energy or ns.MarkerCost(s,k,"BUILD")~=price
@@ -30,9 +30,11 @@ local function ready(s,k)
     local ok,cd=pcall(C_Spell.GetSpellCooldown,id)
     if not ok or not public(cd) or type(cd)~="table" or not canaccesstable or not canaccesstable(cd)
         or not public(cd.isEnabled) or cd.isEnabled~=true or not public(cd.isActive) or cd.isActive~=false then return end
-    local success,inRange=pcall(C_Spell.IsSpellInRange,id,"target")
+    -- Slice is a self buff. Confirm melee range on the hostile builder.
+    local success,inRange=pcall(C_Spell.IsSpellInRange,k=="slice" and s.known.strike or id,"target")
     return success and public(inRange) and inRange==true
 end
+ns.PersonalReady=ready
 local function safe(s,key,reason,detail)
     local c=s.config
     if reason~="BUILD" or not names[key] or (detail and detail~="HORIZON_BUILD" and detail~="HORIZON_CHEAP")

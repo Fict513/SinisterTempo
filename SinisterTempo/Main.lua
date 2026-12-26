@@ -445,14 +445,15 @@ local function update()
     -- The spellbook, energy flags and weapon do not change during one
     -- synchronous decision. Reuse this builder and one timestamp throughout.
     local decidedAt=GetTime()
-    if s.valid and s.known and s.usable and s.low then s.snapshotBuilder=ns.Builder(s) end
+    if not s.snapshotBuilder and s.valid and s.known and s.usable and s.low then s.snapshotBuilder=ns.Builder(s) end
     ns.PrepareOptimizer(s,not freshChoice and displayed,not freshChoice and lastKey,decidedAt)
     if s.model or s.targetHP or s.holdBurst then ns.MomentumContext(s,decidedAt) end
     if s.swingDelay then ns.PulseSwing(s) end
+    if s.swingDelay or s.offDelay then ns.JointClock(s) end
     if not s.short and s.known.slice and not s.model then s.memoPlan,s.planThreshold=true,ns.FinishAt(s) end
     local key, reason, detail = ns.Choose(s)
     if s.model then key,reason,detail=ns.RefineChoice(s,key,reason,detail) end
-    key,reason,detail=ns.Coordinate(s,key,reason,detail,decidedAt)
+    if s.config.preset=="normal" then key,reason,detail=ns.Coordinate(s,key,reason,detail,decidedAt) end
     if s.model then
         s.encounterSeconds=s.lifetime or s.typical
         key,reason,detail=ns.EvaluateRoutes(s,key,reason,detail,decidedAt)
@@ -467,6 +468,7 @@ local function update()
     end
     key,reason,detail=ns.ConfirmAction(s,key,reason,detail,decidedAt)
     if ns.db.playbook and ns.db.playbook.encore and ns.EncoreChoice then key,reason,detail=ns.EncoreChoice(s,key,reason,detail,decidedAt) end
+    if ns.CrescendoChoice and s.model then key,reason,detail=ns.CrescendoChoice(s,key,reason,detail,decidedAt) end
     if reason=="SWITCH" then
         if lastReason=="SWITCH" and previousSwitch~=s.switchUnit then ns.RecapNewSwitch() end
         s.castEnd,s.castLeft=s.switchEnd,s.switchLeft
@@ -503,6 +505,13 @@ local function update()
             verifySpend=nil
         end
     end
+    if s.model or s.cost or s.interruptible or s.environment then
+        key,reason,detail=ns.MeterReview(s,key,reason,detail,decidedAt)
+        if s.veto then
+            s.plan,s.encounterPlan,s.nextMove,s.follow,s.crescendoCue,s.crescendoReason=nil,nil,nil,nil,nil,nil
+            if not key then return hide(reason,s.veto) end
+        end
+    end
     if reason=="WAIT" then
         s.waitNeeded,s.waitCost=ns.EnergyNeeded(s,key)
         s.waitDelay=ns.EnergyDelay(s,s.waitCost)
@@ -528,8 +537,8 @@ local function update()
             pcall(PlaySound,SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959,"SFX",true)
         end
     end
-    ns.MomentumResult(s)
-    ns.ReadDecision(s,key,reason,detail)
+    if s.encounterPlan or s.swingDelay then ns.MomentumResult(s) end
+    ns.ReadDecision(s,key,reason,detail,decidedAt)
     ns.ApexDecision(s,key,reason,decidedAt)
     if s.groupCast or s.threatWarning or s.mechanic or s.extraRisk then ns.CommanderCue(s,decidedAt) end
     ns.ScoreDecision(s,key,reason,decidedAt)
@@ -561,9 +570,11 @@ queue = function(checking)
 end
 
 function ns.SettingsChanged(key)
+    ns.settingsRevision=(ns.settingsRevision or 0)+1
     ns.InvalidateScore()
     ns.ApexHide()
     if key=="enabled" then ns.JourneySelect() end
+    if ns.ShowField and (ns.db.fieldHUD or ns.fieldHUD) then ns.ShowField() end
     if key=="enabled" and not ns.db.enabled then ns.ResetApex() end
     if not key or key=="enabled" or key=="goal" or key=="threshold" or key=="dagger" or key=="adaptive" then
         ns.ResetShadow()
@@ -586,7 +597,7 @@ function ns.SettingsChanged(key)
     stopReplay()
     if ns.RefreshControls then ns.RefreshControls() end
     if not key or key=="enabled" or key=="unlocked" or key=="size" or key=="resources"
-       or key=="style" or key=="scale" or key=="motion" or key=="smooth" or key=="highlights" then
+       or key=="stage" or key=="style" or key=="scale" or key=="motion" or key=="smooth" or key=="highlights" then
         ns.Layout()
     end
     if not ns.db.enabled and not ns.db.unlocked then hide("DISABLED") end
@@ -847,7 +858,8 @@ function ns.Why()
         if s.holdBurst and (lastReason=="BUILD" or lastReason=="SPEND" or lastReason=="WAIT") then why=why..(s.saveForNext and (' '..L.longerNext) or s.personalHold and L.learnedHold or L.burstHold) end
         if s.packReserve then why=why.." The next pack has repeatedly taken longer." end
         if s.mechanic then why=why.." "..s.mechanic end
-        if s.playbookReason then why=why.." "..s.playbookReason end
+        if s.crescendoReason then why=why.." "..s.crescendoReason
+        elseif s.playbookReason then why=why.." "..s.playbookReason end
         if s.prepull then why=why.." "..L.tacticsOpen end
         if s.ccRisk then why=why.." "..L.tacticsCC end
         if s.threatWarning then why=why.." "..L.aggro end
@@ -1146,11 +1158,15 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         return
     end
     if event=="PLAYER_XP_UPDATE" then
-        if started and ns.IsPlayerUnit(arg) then ns.MeasureXP() end
+        if started and ns.IsPlayerUnit(arg) then ns.MeasureXP() if ns.db.fieldHUD then ns.ShowField() end end
         return
     end
     if started then
+        if ns.db.enabled then ns.MeterEvent(event,GetTime()) end
         ns.JourneyEvent(event)
+        if ns.db.fieldHUD and (event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_DEAD"
+            or event=="PLAYER_UNGHOST" or event=="PLAYER_ALIVE" or event=="PLAYER_LEVEL_UP" or event=="PLAYER_LEAVING_WORLD"
+            or event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_LOGOUT") then ns.ShowField() end
         if event=="PLAYER_STARTED_MOVING" or event=="PLAYER_STOPPED_MOVING" or event=="PLAYER_LOGOUT" then return end
         ns.PulseEvent(event)
         if ns.MomentumEvent(event,arg,second) and displayed and displayed.model then queue() end
@@ -1356,7 +1372,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if ns.TrainingPending() then refreshBook=true end
         local finished = ns.RecapEnd()
-        if finished then ns.ScoreEnd(ns.LastFight()) end
+        if finished then ns.MeterEnd(ns.LastFight()) ns.ScoreEnd(ns.LastFight()) end
         if ns.TrialEnd then ns.TrialEnd(finished and ns.LastFight() or nil) end
         if ns.PlaybookEnd then ns.PlaybookEnd(finished and ns.LastFight() or nil) end
         if finished and ns.db.enabled and not outside then

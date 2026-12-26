@@ -1,0 +1,10 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.gear()
+ns.apex.sample.talents={efficient=0,sliceTalent=1,lethality=4}
+ns.RecordPiece(1,404,{agi=0,str=0,ap=140,hitPct=0,critPct=0})
+assert(ns.OutfitEdit("add 1"))
+ns.RecordPiece(17,309,nil,15,1.6,7)
+local o=assert(ns.ArsenalRanking("boss"))
+assert(#o.gear==2 and o.best.input.main==106 and o.best.input.off==47)
+assert(m.outfit[1].id==404 and not m.outfit[17])
+w.clean() print("Opus worksheet passed.")

@@ -21,6 +21,8 @@ local function valid(r)
         if not (type(n)=="number" and n>=0 and n<=1e10) then return end
         b[k]=n
     end
+    b.kind=(r.kind=="grind" or r.kind=="quest") and r.kind or "mixed"
+    b.rests=int(r.rests,0,1e7) and r.rests or 0
     if type(r.bands)=="table" then
         for i=-10,10 do
             local x=r.bands[i]
@@ -35,6 +37,7 @@ end
 function ns.InitJourney(reset)
     local old=ns.db.journey
     state={list={},seen={}}
+    ns.db.fieldHUD=not reset and ns.db.fieldHUD==true
     if not reset and type(old)=="table" and old.version==1 and type(old.rows)=="table" then
         for j=1,32 do
             local x=valid(old.rows[j])
@@ -74,6 +77,7 @@ local function accrue(now)
     else
         local a=ns.apex and ns.apex.pending
         local rest=a and a.rest and max(0,min(now,a.restEnd or now,a.rest+30)-max(now-dt,a.rest)) or 0
+        if rest>0 and state.lastRest~=a.rest then r.rests=(r.rests or 0)+1 state.lastRest=a.rest end
         r.rest,r.other=r.rest+rest,r.other+dt-rest
     end
 end
@@ -139,7 +143,7 @@ function ns.JourneyRows()
     for _,r in ipairs(state.list) do
         local t=r.other+r.rest+r.dead+r.travel+r.combat
         local rate=t>0 and 3600*r.xp/t or 0
-        local x={name=r.name,level=r.level,rate=rate,seconds=t,dead=r.dead,travel=r.travel,rest=r.rest,
+        local x={name=r.name,kind=r.kind or "mixed",level=r.level,rate=rate,seconds=t,dead=r.dead,travel=r.travel,rest=r.rest,
             deaths=r.deaths,active=r==state.active,combat=r.combat,visits=r.visits,other=r.other,xp=r.xp,
             ready=t>=180 and r.xp>0,kills=r.kills}
         local best,ordered=0,{}

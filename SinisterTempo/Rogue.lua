@@ -780,8 +780,8 @@ local function checkKick(s, id)
         if not ends and s.config.timers then s.kickNote="Cast end time is unknown." end
         s.interruptible = true
         s.castIdentity={started=started,channel=channel,bar=bar,id=spellID,name=name}
-        s.healing=s.bossHeal or s.config.kickHeals and healing(name,spellID)
-        s.dangerCast=s.config.adaptive and ((spellID and ns.db.dangerIDs[spellID]) or ns.ControlCast(name,spellID))
+        s.healing=s.castPriority=="heal" or s.bossHeal or s.config.kickHeals and healing(name,spellID)
+        s.dangerCast=s.config.adaptive and ((s.castPriority=="danger" or s.castPriority=="control") or (spellID and ns.db.dangerIDs[spellID]) or ns.ControlCast(name,spellID))
         if ends then s.castEnd=ends/1000 end
         if not s.inspectPlates then check(s, "kick", true) end
         if ns.VirtuosoCast then ns.VirtuosoCast(s,spellID) end
@@ -884,7 +884,7 @@ function ns.Snapshot(previousSwitch,previousKick)
     elseif not s.stealth then
         if cfg.preset=="normal" then
             s.context,s.targetHealthRead,s.pace,s.planExpiry,s.lifetime,s.typical,s.environment,s.chain,s.holdBurst,s.targetHP,s.personalHold,s.packReserve=ns.LevelContext(cfg)
-        else ns.ResetEncounter(false) end
+        elseif engaged or chainUntil or ns.CurrentPull() then ns.ResetEncounter(false) end
         if cfg.adaptive and ns.ApexBoss then
             s.boss=ns.ApexBoss(ns.CurrentPull())
             if not s.boss and book.instance and cfg.preset~="normal" and get(UnitIsPlayer,"target")==false then
@@ -974,6 +974,7 @@ function ns.Snapshot(previousSwitch,previousKick)
         if cfg.burst and cfg.cold and (s.cp==5 or not s.cp or s.environment) then optional(s,"cold") end
     end
     local maintaining = s.sliceLeft and s.sliceLeft > 0
+    if maintaining and not s.environment then s.snapshotBuilder=ns.Builder(s) end
     local finish = s.cp and k.evis and ns.FinishAt(s)
     if s.context=="dying" and finish and s.cp>=finish and s.usable.evis and ns.BelowMinimum(s,"evis") then
         s.usable.evis,s.low.evis=false,true
@@ -1011,7 +1012,7 @@ function ns.Snapshot(previousSwitch,previousKick)
         s.cost = {evis=minimum(s,"evis")}
         s.checkedEvis = true
     elseif maintaining and s.regen and s.regen > 0 then
-        local builder = ns.Builder(s)
+        local builder = s.snapshotBuilder or ns.Builder(s)
         s.cost = {slice=energyCost(k.slice),strike=nil,backstab=nil,evis=nil}
         -- During the final reserve, only a fully funded spare builder
         -- can affect the decision. No damage cooldown is considered.
@@ -1089,6 +1090,7 @@ function ns.Snapshot(previousSwitch,previousKick)
             end
         end
     end
+    if s.boss or s.extraRisk or s.threatWarning or s.groupCast or s.crowded or s.ccRisk then ns.RaidPlan(s,GetTime()) end
     if s.mechanic and not s.bossHeal then
         s.holdBurst=true
         s.ready.blade,s.ready.cold,s.ready.rush=false,false,false
@@ -1121,16 +1123,16 @@ local function drawPoints(pips)
     for i = 1, 5 do pips[i]:SetValue(amount) end
 end
 
-local function drawEnergy(bar, interpolation)
-    bar:SetMinMaxValues(0, UnitPowerMax("player", energy))
+local function drawEnergy(bar, interpolation,power,maximum)
+    bar:SetMinMaxValues(0, maximum or UnitPowerMax("player", energy))
     if interpolation then
-        bar:SetValue(UnitPower("player", energy), interpolation)
+        bar:SetValue(power or UnitPower("player", energy), interpolation)
     else
-        bar:SetValue(UnitPower("player", energy))
+        bar:SetValue(power or UnitPower("player", energy))
     end
 end
 
-function ns.DrawResources(pips, bar, interpolation,skipPoints,same)
+function ns.DrawResources(pips, bar, interpolation,skipPoints,same,power,maximum)
     local ok=same
     if not same then
         ok=not skipPoints and GetComboPoints~=nil and pcall(drawPoints,pips)
@@ -1138,8 +1140,8 @@ function ns.DrawResources(pips, bar, interpolation,skipPoints,same)
     end
     local shown = false
     if UnitPower and UnitPowerMax then
-        shown = pcall(drawEnergy, bar, interpolation)
-        if not shown and interpolation then shown = pcall(drawEnergy, bar) end
+        shown = pcall(drawEnergy, bar, interpolation,power,maximum)
+        if not shown and interpolation then shown = pcall(drawEnergy, bar,nil,power,maximum) end
     end
     bar:SetShown(shown)
     return ok, shown

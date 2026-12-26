@@ -2,8 +2,8 @@ local w,ns,m=dofile("tests/maestro130client.lua")()
 local rows={}
 for i=1,13 do rows[i]={at=i*.5,actual="strike",key="strike",reason="BUILD",energy=i*5,cp=2,model={main=i+70,speed=2.6,hp=320}} end
 ns.apex.last={rows=rows,elapsed=7}
-for i=1,23 do ns.VirtuosoFight(ns.apex.last) end
-assert(#ns.virtuoso.fights==20)
+for i=1,53 do ns.VirtuosoFight(ns.apex.last) end
+assert(#ns.virtuoso.fights==50)
 w.command("rehearsal")
 w.clickKey("event10")
 w.clickKey("nextCue")

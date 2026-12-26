@@ -1,5 +1,26 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 15.0.0 · Crescendo
+
+[Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v15.0.0/SinisterTempo-15.0.0-WoW-Forever.zip) · [Guide](https://github.com/Fict513/SinisterTempo/blob/v15.0.0/README.md) · [Encounter sources](https://github.com/Fict513/SinisterTempo/blob/v15.0.0/ENCOUNTERS.md)
+
+**Prerelease for Combat Rogue PvE, interface 16001.** Extract the attached ZIP to `World of Warcraft\_forever_\Interface\AddOns` while WoW is closed. On your Rogue, run `/stempo check` and open **`/stempo crescendo`** out of combat. Existing HUD choices carry over. All actions stay manual.
+
+- **14.1 · Calibration II** adds affordability checks, late and unanswered Kick windows, performance readings and a 12-signal checklist.
+- **14.2 · Memory III** retains up to 2,048 qualifying pulls per character with opt-in recording. A separate ledger tracks failed pulls and deaths.
+- **14.3 · Precision III** combines confirmed hand timers, Energy ticks, response margins and return gaps. Uncertain steps disappear from the preview.
+- **14.4 · Execution III** compares finishers at one through five points, immediate damage, upkeep and saving Energy for the next pull.
+- **14.5 · Arsenal III** ranks supported gear combinations, hand speeds, coatings and next talent ranks across three scenarios.
+- **14.6 · Pathfinder III** adds route categories, real-time XP pace, level ETA and rest estimates. The optional XP strip can sit alongside a leveling guide.
+- **14.7 · Commander III** expands the roster to 225 enemy IDs and combines cast, threat, defense and crowd-control cues.
+- **14.8 · Combat Studio III** adds a 50-fight session timeline, per-fight editable comparisons and seeded Monte Carlo trials.
+- **14.9 · Evolution III** adds a five-icon ceiling, draggable groups, swing bars, large key labels, presets and HUD sharing.
+- **15.0 · Crescendo** adds Adaptive, Velocity, Assassin and Survivor priorities. Use `/stempo crescendo shadow` to record and compare without changing ordinary advice. Only `/stempo crescendo on` or its dashboard equivalent permits changes after sufficient evidence and three completed shadow checks. Use `/stempo playbook off` to pause recording.
+
+The packaged and installed copies passed all 313 offline Lua suites including 641,088 priority cases. All 185 standalone suites in the public test selection also passed in an isolated checkout. The coalesced Energy benchmark measured 29.25 µs/update in the package and 39.42 µs during the installed suite run. Five separate reruns against the installation measured 29.25–29.42 µs. These are offline measurements of one workload. The previews use simulated fights. Live client compatibility, encounter behavior, timing, memory and any gameplay improvement still need verification in Forever.
+
+**ZIP SHA-256** `710A1AAAF7BDD2DE9DC30D0BA376212124BA5086FB30E269A7F447A9F947417D`
+
 ## Sinister Tempo 14.0.0 · Encore
 
 [Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v14.0.0/SinisterTempo-14.0.0-WoW-Forever.zip) · [Guide](https://github.com/Fict513/SinisterTempo/blob/v14.0.0/README.md) · [Dashboard preview](https://github.com/Fict513/SinisterTempo/blob/v14.0.0/Encore-preview.png) · [Replay preview](https://github.com/Fict513/SinisterTempo/blob/v14.0.0/Encore-tools.png)

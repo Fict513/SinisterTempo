@@ -5,5 +5,5 @@ for id,n in pairs(ns.roster) do
     assert(n.name and #n.hint>10 and ns.ApexBoss({key=id.."/60/raid"})==n)
     assert(not ns.ApexBoss({key=id.."/60/field"}))
 end
-assert(count==150 and ns.roster[11983].name=="Firemaw" and ns.roster[11486].name=="Prince Tortheldrin")
+assert(count==225 and ns.roster[11983].name=="Firemaw" and ns.roster[11486].name=="Prince Tortheldrin")
 w.clean() print("Recital roster passed.")

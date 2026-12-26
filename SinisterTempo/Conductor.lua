@@ -39,8 +39,8 @@ function ns.MaestroCommand(cmd,arg)
     local m,db=ns.maestro,ns.maestro.db
     if cmd=="queue" then
         if arg=="left" or arg=="right" or arg=="auto" then db.side=arg
-        elseif arg=="0" or arg=="1" or arg=="2" then db.limit=tonumber(arg)
-        else return print("/stempo queue 0|1|2|left|right|auto") end
+        elseif arg=="0" or arg=="1" or arg=="2" or arg=="3" or arg=="4" then db.limit=tonumber(arg)
+        else return print("/stempo queue 0|1|2|3|4|left|right|auto") end
         ns.SettingsChanged()
     elseif cmd=="audio" then
         if arg~="on" and arg~="off" then return print("/stempo audio on|off") end
@@ -60,6 +60,7 @@ function ns.MaestroCommand(cmd,arg)
         elseif #arg<=16 and arg:match("^[a-z0-9][a-z0-9%-_]*$") then db.route=arg
         else return print("/stempo pathfinder north   /   off   /   clear") end
         ns.JourneySelect(arg=="clear")
+        ns.ShowField()
         m.pathPage=1
     elseif cmd=="armory" and arg~="" then
         if arg~="on" and arg~="off" then return print("/stempo armory on|off") end
@@ -86,7 +87,7 @@ function ns.MaestroPages(pages)
             text(p,x+139,y,182,hints[j],"muted",13,45)
         end
         button(p,"bossList",357,402,130,"Commander","encounters",false,nil,nil,45)
-        text(p,496,402,182,"150 encounter profiles","muted",13,45)
+        text(p,496,402,182,"225 encounter profiles","muted",13,45)
     end
     function pages.playbookView(p)
         local m,t=ns.maestro,ns.PlaybookSummary()
@@ -257,13 +258,13 @@ function ns.MaestroPages(pages)
         for j,key in ipairs({"auto","left","right","0","1","2"}) do
             button(p,"q"..key,24+(j-1)*111,316,101,j>3 and key.." next" or key,"queue "..key,db.side==key or tostring(db.limit)==key)
         end
-        text(p,24,357,657,"Advanced displays up to two supported predictions. Apex favors urgent cues and playbook advice. Audio uses short interrupt, defense and finish sounds.","muted",13,53)
+        text(p,24,357,657,"Advanced displays up to four supported predictions. Apex favors urgent cues and playbook advice. Audio uses short interrupt, defense and finish sounds.","muted",13,53)
         footer(p,{{"advancedHUD","Advanced",action("hud advanced"),ns.db.layoutMode=="advanced"},
             {"apexHUD","Apex",action("hud apex"),ns.db.layoutMode=="apex"},{"editTheme","Colors","theme"},
             {"silent","Audio   "..toggle(db.audio),"audio "..(db.audio and "off" or "on"),db.audio}})
     end
     function pages.onboardingView(p)
-        pageHeader(p,8,"Sinister Tempo   /   14.0")
+        pageHeader(p,8,"Sinister Tempo   /   15.0")
         card(p,24,159,657,76,"01    /    "..tr[8],tr[12],"point")
         button(p,"levelSwords",24,245,211,"Leveling   /   Strike",action("start level swords xp"))
         button(p,"levelDaggers",247,245,211,"Leveling   /   Dagger",action("start level dagger xp"))
