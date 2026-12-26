@@ -286,6 +286,7 @@ local function help()
     say("Default   /stempo strategy balanced/cleave/finish")
     say("Overrides   /stempo strategy boss/pack/level balanced/cleave/finish/inherit")
     say("Leveling   /stempo leveling auto/direct   Cooldowns   /stempo hold burst/on/off")
+    say("Virtuoso   /stempo virtuoso   trials help   timeline   upgrades   efficiency   accuracy   recovery   encounters   theme")
     say(L.visualHelp)
     say(L.awarenessHelp)
     say("Last pull   /stempo availability   /stempo restrictions last")
@@ -330,6 +331,19 @@ local function slash(input)
     if (cmd=="panel" or cmd=="ui") and ns.OpenPanel then
         if not blocked(cmd) then ns.OpenPanel(arg~="" and arg or nil) end
         return
+    elseif cmd=="trials" then
+        if not blocked(cmd) then
+            if ns.TrialCommand then ns.TrialCommand(arg) else ns.TrialReport() end
+            if (arg=="" or arg=="status") and ns.VirtuosoCommand then ns.VirtuosoCommand(cmd,arg) end
+        end
+        return
+    elseif cmd=="timeline" and arg=="" or cmd=="trends" then
+        if cmd=="timeline" then ns.Timeline() else ns.AnalysisCommand(cmd,arg) end
+        if arg=="" and not InCombatLockdown() and ns.VirtuosoCommand then ns.VirtuosoCommand(cmd,arg) end
+        return
+    elseif ns.VirtuosoCommands and ns.VirtuosoCommands[cmd] then
+        if not blocked(cmd) then ns.VirtuosoCommand(cmd,arg) end
+        return
     elseif ns.ApexCommands and ns.ApexCommands[cmd] then
         if not blocked(cmd) then return ns.ApexCommand(cmd,arg) end
     elseif cmd=="dashboard" or cmd=="wizard" or cmd=="export" or cmd=="import" then
@@ -360,9 +374,8 @@ local function slash(input)
         if validChoice("layoutMode",arg) then set("layoutMode",arg)
         elseif arg~="" then return say(L.instinctHelp) end
         return say(L.layoutMode.."   "..L[ns.db.layoutMode])
-    elseif cmd=="instinct" or cmd=="trials" or cmd=="supplies" then
+    elseif cmd=="instinct" or cmd=="supplies" then
         if blocked(cmd) then return end
-        if cmd=="trials" then return ns.TrialReport() end
         if cmd=="supplies" then return ns.SupplyReport(arg) end
         return ns.InstinctReport()
     elseif cmd=="goal" then
@@ -443,13 +456,11 @@ local function slash(input)
         return ns.Review()
     elseif cmd == "decisions" and arg == "" then
         return ns.Decisions()
-    elseif cmd == "timeline" and arg == "" then
-        return ns.Timeline()
     elseif cmd == "waste" and arg == "" then
         return ns.Waste()
     elseif cmd == "encounter" or cmd == "weapon" then
         return ns.FightLabel(cmd,arg)
-    elseif cmd == "trends" or cmd == "records" then
+    elseif cmd == "records" then
         return ns.AnalysisCommand(cmd,arg)
     elseif cmd == "history" and arg~="" then
         ns.HistoryCommand(arg)

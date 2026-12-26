@@ -38,6 +38,11 @@ local function scenario()
     end
     return a.options
 end
+function ns.LabSource()
+    local i=copy(scenario())
+    return i,ns.apex.source
+end
+ns.MoveTitle=line
 local function describe(r)
     return r.id=="whatIf" and "What if" or r.id=="upgrade" and "Candidate" or
         r.strategy:sub(1,1):upper()..r.strategy:sub(2)

@@ -153,11 +153,11 @@ local function sameOpenerSetup(v,s)
         and v.goal==s.config.goal and v.strategy==s.config.strategy and v.mode==s.config.fight
         and v.dagger==s.config.dagger and v.direct==s.config.levelDirect
 end
-local function comparison(axis,key,s)
+local function comparison(axis,key,s,includeReturn)
     local groups={}
     for _,v in ipairs(trials) do
         if (not key or v.key==key) and (not s or sameOpenerSetup(v,s))
-            and (axis~="policy" or v.policy and v.cycle) then
+            and (axis~="policy" or v.policy and v.cycle) and (not includeReturn or v.cycle) then
             local parts={v.base}
             if axis~="opening" then parts[#parts+1]=v.opener end
             if axis~="spender" then parts[#parts+1]=tostring(v.direct) end
@@ -171,7 +171,7 @@ local function comparison(axis,key,s)
             local label=v[axis]
             local r=rows[label] or {n=0,sum=0,lo=181,hi=0,name=label,key=v.key}
             rows[label]=r
-            local seconds=axis=="policy" and v.cycle or v.seconds
+            local seconds=(axis=="policy" or includeReturn) and v.cycle or v.seconds
             r.n,r.sum,r.lo,r.hi=r.n+1,r.sum+seconds,math.min(r.lo,seconds),math.max(r.hi,seconds)
             r.mean=r.sum/r.n
         end
@@ -192,15 +192,27 @@ local function comparison(axis,key,s)
     if first.mean>second.mean then first,second=second,first end
     return first,second,first.hi<second.lo and first.mean<=second.mean*.92
 end
+function ns.ClearOpenerCache() openerCache=nil end
 function ns.TestedOpener(key,s)
     if not key or not trials or #trials<10 then return end
     local candidate=openerCache
     if candidate and candidate.key==key and sameOpenerSetup(candidate,s) then return candidate.name end
     local best,_,clear=comparison("opening",key,s)
+    -- An XP opener must also win across repeated returns when comparable
+    -- cycle samples exist. A conflict leaves the existing default intact.
+    if s.config.goal=="xp" then
+        local cycle,_,stable=comparison("opening",key,s,true)
+        if cycle then clear=stable and (not clear or best.name==cycle.name) best=cycle end
+    end
     openerCache={gear=ns.book.weaponID,off=ns.book.offhandID,known=s.known,mode=s.config.fight,
         goal=s.config.goal,strategy=s.config.strategy,dagger=s.config.dagger,direct=s.config.levelDirect,
         key=key,name=clear and best.name or nil}
     return openerCache.name
+end
+function ns.BestCycle(key,s)
+    if not key or not trials or #trials<10 then return end
+    local a,b,clear=comparison("finish",key,s,true)
+    if clear then return tonumber(a.name:match("^([234]) CP$")),a.mean,b.mean end
 end
 function ns.TrialReport()
     local a=ns.CurrentPull()

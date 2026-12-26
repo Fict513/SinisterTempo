@@ -35,6 +35,16 @@ local function get(fn, ...)
     return nil
 end
 
+-- get has already applied both access checks, including to table roots.
+local function getNumber(fn,...)
+    local v=get(fn,...)
+    if type(v)=="number" then return v end
+end
+local function getTable(fn,...)
+    local t=get(fn,...)
+    if type(t)=="table" and canaccesstable and canaccesstable(t) then return t end
+end
+
 -- Only a successful query returning no cast confirms the player is idle.
 local function idle(fn)
     if not fn then return nil end
@@ -65,7 +75,7 @@ local function knownRank(ids)
     local trusted=true
     for i = #ids, 1, -1 do
         local base = ids[i]
-        local id = number(get(C_Spell.GetOverrideSpell, base, 0, true))
+        local id = getNumber(C_Spell.GetOverrideSpell, base, 0, true)
         if id~=base then trusted=false end
         if id and id > 0 and id ~= base and get(C_SpellBook.IsSpellKnown, id)==true then
             return id, base, false
@@ -107,7 +117,7 @@ local function refreshShank(book)
     book.flash,book.sliceTalent,book.lethality,book.efficient=nil,nil,nil,nil
     book.sliceScale,book.critBonus,book.talentsPending=nil,nil,nil
     if C_ClassTalents and C_Traits and not InCombatLockdown() then
-        local id=number(get(C_ClassTalents.GetActiveConfigID))
+        local id=getNumber(C_ClassTalents.GetActiveConfigID)
         local index=id and talentNodes(id)
         if index then
             for key,nodeID in pairs(index) do
@@ -190,7 +200,7 @@ function ns.RefreshBook()
             book.labels[key] = get(C_Spell.GetSpellName, id)
             -- GetSpellTexture returns the effective file ID before the original.
             -- A missing/invalid ID hides the suggestion until spell data loads.
-            local fileID = number(get(C_Spell.GetSpellTexture, id))
+            local fileID = getNumber(C_Spell.GetSpellTexture, id)
             if fileID and fileID>0 then book.icons[key] = fileID end
             if (not book.icons[key] or not book.labels[key]) and C_Spell.RequestLoadSpellData then
                 local request = requests[id] or previous[id] or { attempts = 0 }
@@ -261,10 +271,13 @@ end
 -- timestamps can be secret. Only public flags decide readiness. Optional
 -- historical durations need an independent affirmative access check.
 local function ready(id,key)
-    local cd = get(C_Spell.GetSpellCooldown, id)
-    if not inspectable(cd) or not readable(cd.isActive) or not readable(cd.isEnabled) then return end
+    local cd = getTable(C_Spell.GetSpellCooldown, id)
+    if not cd or not readable(cd.isActive) or not readable(cd.isEnabled) then return end
     if cd.isEnabled == false then return false end
-    if cd.isActive == true then ns.MeasureCooldown(key,id,cd) return false,cd.isEnabled==true end
+    if cd.isActive == true then
+        if cd.isEnabled==true then ns.MeasureActiveCooldown(key,id,cd) end
+        return false,cd.isEnabled==true
+    end
     if cd.isEnabled == true and cd.isActive == false then return true end
 end
 
@@ -286,8 +299,8 @@ end
 
 local function energyCost(id)
     if not id then return end
-    local costs = get(C_Spell.GetSpellPowerCost, id)
-    if not inspectable(costs) then return end
+    local costs = getTable(C_Spell.GetSpellPowerCost, id)
+    if not costs then return end
     for _, row in ipairs(costs) do
         if inspectable(row) and number(row.type) == energy and readable(row.hasRequiredAura)
             and (row.hasRequiredAura or number(row.requiredAuraID) == 0) then
@@ -339,7 +352,7 @@ function ns.EnergyDelay(s,cost)
     if not (cost and s.energy and s.energy>=0 and s.maximum and s.maximum<math.huge
             and cost<=s.maximum and cost>s.energy) then return end
     local rate=s.regen
-    if not rate and not s.regenChecked then rate=number(get(GetPowerRegen)) end
+    if not rate and not s.regenChecked then rate=getNumber(GetPowerRegen) end
     if rate and rate>0 and rate<math.huge then
         local delay=ns.TickWait(s.model,cost-s.energy) or (cost-s.energy)/rate
         if delay>0 and delay<math.huge then return delay end
@@ -355,9 +368,9 @@ end
 -- and both return values independently. Never estimate a hidden value.
 local function healthFraction(unit)
     if not C_Secrets or get(C_Secrets.ShouldUnitHealthMaxBeSecret,unit)~=false then return end
-    local current=number(get(UnitHealth,unit,false))
+    local current=getNumber(UnitHealth,unit,false)
     if not current or not (current>0 and current<math.huge) then return end
-    local maximum=number(get(UnitHealthMax,unit))
+    local maximum=getNumber(UnitHealthMax,unit)
     if maximum and maximum>=current and maximum<math.huge then return current/maximum,current end
 end
 
@@ -392,7 +405,7 @@ end
 local function creatureKey(environment)
     local guid=get(UnitGUID,"target")
     local id=type(guid)=="string" and guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
-    local level=id and number(get(UnitLevel,"player"))
+    local level=id and getNumber(UnitLevel,"player")
     if level and level>=1 and level<=100 and #id<16 then return id.."/"..level.."/"..environment end
 end
 
@@ -429,7 +442,7 @@ function ns.LevelContext(cfg)
     end
     local book=ns.book
     if book.order.slice==6774 and not book.instance and not book.level and not (cfg.fight=="level" and cfg.levelDirect) then
-        book.level=number(get(UnitLevel,"player"))
+        book.level=getNumber(UnitLevel,"player")
     end
     local context,pace=ns.EncounterPlan(cfg,book,band,fraction,seconds,engaged and chainUntil)
     local chain=engaged and chainUntil and cfg.fight=="level" or nil
@@ -737,6 +750,7 @@ local function checkKick(s, id)
         s.dangerCast=s.config.adaptive and ((spellID and ns.db.dangerIDs[spellID]) or ns.ControlCast(name,spellID))
         if ends then s.castEnd=ends/1000 end
         if not s.inspectPlates then check(s, "kick", true) end
+        if ns.VirtuosoCast then ns.VirtuosoCast(s,spellID) end
         if s.healing then
             if s.kickCooldown then s.healLimit="cooldown"
             elseif s.ready.kick and s.usable.kick==false and s.low.kick==true then
@@ -849,10 +863,10 @@ function ns.Snapshot(previousSwitch,previousKick)
         check(s, "strike")
         if book.hasDagger~=false and (cfg.dagger or not k.strike) then check(s, "backstab") end
     end
-    if mayReadPower(energy) then s.energy = number(get(UnitPower, "player", energy)) end
+    if mayReadPower(energy) then s.energy = getNumber(UnitPower, "player", energy) end
     -- Stealth can also need a one-shot Energy check. Validate capacity
     -- before the opener path skips combo points and all non-opener spells.
-    if s.energy then s.maximum = number(get(UnitPowerMax, "player", energy)) end
+    if s.energy then s.maximum = getNumber(UnitPowerMax, "player", energy) end
     -- The usability event can trail a debit. A public minimum may veto a
     -- ready flag, but a price alone can never make an ability usable.
     if s.energy and s.energy>=0 and s.ready.kick and s.usable.kick then
@@ -865,7 +879,7 @@ function ns.Snapshot(previousSwitch,previousKick)
     local planningKick=cfg.kickPredict and (s.inspectPlates or ((not cfg.kickHeals or s.healing or s.dangerCast) and s.castEnd and s.interruptible)) and s.ready.kick
         and s.usable.kick==false and s.low.kick and s.energy and s.maximum
     if s.switchOnly then
-        if planningKick then s.regenChecked,s.regen=true,number(get(GetPowerRegen)) end
+        if planningKick then s.regenChecked,s.regen=true,getNumber(GetPowerRegen) end
         finishKick(s,previousSwitch,previousKick,planningKick)
         return s
     end
@@ -892,7 +906,7 @@ function ns.Snapshot(previousSwitch,previousKick)
         ns.BossCast(s,id,name,ends)
     end
     checkDefense(s,book)
-    if mayReadPower(combo) then s.cp = number(get(GetComboPoints, "player", "target")) end
+    if mayReadPower(combo) then s.cp = getNumber(GetComboPoints, "player", "target") end
     if k.slice and not s.short then
         s.sliceLeft,s.sliceExpires = readSlice(GetTime(), book.sliceAuras)
         check(s, "slice")
@@ -924,7 +938,7 @@ function ns.Snapshot(previousSwitch,previousKick)
     end
     if s.energy and (s.closeCost or s.closeSpend or planningKick or maintaining or s.ready.shank or shortWait or shortBuild or parryBuilder or s.ready.rush) then
         s.regenChecked=true
-        s.regen = number(get(GetPowerRegen))
+        s.regen = getNumber(GetPowerRegen)
     end
     finishKick(s,previousSwitch,previousKick,planningKick)
     if parryBuilder and s.regen and s.regen>0 then
@@ -1038,7 +1052,7 @@ end
 -- Do not silently re-enable a cooldown the player has chosen to save.
 function ns.ClientChoice(s)
     if not s.config.assist or not C_AssistedCombat or get(C_AssistedCombat.IsAvailable) ~= true then return end
-    local id = number(get(C_AssistedCombat.GetNextCastSpell, false))
+    local id = getNumber(C_AssistedCombat.GetNextCastSpell, false)
     if not id or id <= 0 then return end
     for key, knownID in pairs(s.known) do
         if knownID == id and ns.AcceptClient(s, key) then return key end
@@ -1062,9 +1076,12 @@ local function drawEnergy(bar, interpolation)
     end
 end
 
-function ns.DrawResources(pips, bar, interpolation,skipPoints)
-    local ok = not skipPoints and GetComboPoints~=nil and pcall(drawPoints, pips)
-    for i = 1, 5 do pips[i]:SetShown(ok) end
+function ns.DrawResources(pips, bar, interpolation,skipPoints,same)
+    local ok=same
+    if not same then
+        ok=not skipPoints and GetComboPoints~=nil and pcall(drawPoints,pips)
+        for i=1,5 do pips[i]:SetShown(ok) end
+    end
     local shown = false
     if UnitPower and UnitPowerMax then
         shown = pcall(drawEnergy, bar, interpolation)

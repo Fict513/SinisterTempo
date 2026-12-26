@@ -93,6 +93,7 @@ local function collect(record,elapsed)
                 local expected=record.expected[spell]
                 if expected and expected>0 then
                     matched,errorSum=matched+1,errorSum+math.abs(expected-value)/value
+                    if ns.VirtuosoDamage and record.moves then ns.VirtuosoDamage(record.moves[spell],expected,value) end
                 end
                 local group=ratios[record.key]
                 if not group then
@@ -191,6 +192,8 @@ function ns.NoteCast(id,s,now)
     if move=="evis" then value=value and value[s.cp] end
     if not value or value<=0 then run.skip=true return end
     run.key=a.key
+    run.moves=run.moves or {}
+    run.moves[id]=move
     run.amount[id]=(run.amount[id] or 0)+value
     local expected=move=="evis" and m.evis[s.cp] or m[field]
     run.expected[id]=(run.expected[id] or 0)+expected

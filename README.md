@@ -1,18 +1,62 @@
-# Sinister Tempo 11.0.0 · Apex
+# Sinister Tempo 12.0.0 · Virtuoso
 
-A manual PvE rotation advisor for Combat Rogues in WoW Forever. See the next move, review your last fight and compare weapon setups against the same enemy. You choose targets, press abilities and use items yourself.
+A manual PvE rotation advisor for Combat Rogues in WoW Forever. Keep one clear action cue, review the last fight or test whether spending at two or three combo points works better on your regular pulls. You choose every target, ability and item.
 
-**[Download Sinister Tempo 11.0.0](https://github.com/Fict513/SinisterTempo/releases/download/v11.0.0/SinisterTempo-11.0.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v11.0.0) · [Changelog](CHANGELOG.md)
+**[Download Sinister Tempo 12.0.0](https://github.com/Fict513/SinisterTempo/releases/download/v12.0.0/SinisterTempo-12.0.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v12.0.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
 
-**Prerelease** for interface 16001. The packaged and installed copies passed 132 offline Lua suites. In-game validation is pending. No gameplay or leveling gains have been measured.
+**Prerelease** for interface 16001. All 136 offline Lua suites passed on the packaged and installed copies. In-game checks remain open.
 
 ## Install and start
 
-1. Close WoW and extract the linked addon ZIP into `World of Warcraft\_forever_\Interface\AddOns`. The GitHub source archives add a wrapper folder.
-2. Confirm `AddOns\SinisterTempo\SinisterTempo.toc` exists. Enable the addon on a Rogue and launch the game.
-3. Run `/stempo wizard` to configure your character or keep your existing settings. Use `/stempo why` for the current recommendation. The `/trg` alias still works.
+1. Close the game. Extract the linked addon ZIP into `World of Warcraft\_forever_\Interface\AddOns`. GitHub's automatic source archives add an extra wrapper.
+2. Confirm the manifest is at `AddOns\SinisterTempo\SinisterTempo.toc`, then launch the game and enable Sinister Tempo on your Rogue.
+3. Run `/stempo check` and confirm **12.0.0**. Use `/stempo virtuoso` to open the new dashboard or `/stempo wizard` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
 
-![Apex dashboard, Combat Lab, Ghost Rotation and aggregate report using simulated data](Apex-preview.png)
+![Virtuoso dashboard, personal trials, comparison timeline and pull planner using simulated fights](Virtuoso-preview.png)
+
+## 12.0 · Virtuoso
+
+Use `/stempo virtuoso` outside combat. Choose one question to investigate. For example, **should I spend at two or three combo points on my usual leveling enemies?** You can try the Combat Lab immediately with practice data. Personal trials need your own comparable fights.
+
+### Run a personal trial
+
+1. Choose a solo leveling area with plenty of similar enemies. Check your setup with `/stempo check`. Trials require `/stempo level`, `/stempo leveling direct`, `/stempo adaptive on` and `/stempo finishers locked`. These commands change your settings if you run them. Opening the trial dashboard leaves them alone.
+2. Use `/stempo trials start 2 3`. You can compare any two different thresholds from 2 to 4. Starting opts this character into saving up to 32 matched pairs.
+3. Set `/stempo threshold 2` and fight a fresh enemy. Use Eviscerate at that threshold. Change to `/stempo threshold 3` for a comparable enemy. Reverse the order on your next pair. Keep weapons, talents, opening move, starting resources and enemy type consistent.
+4. Read `/stempo trials status` for the next suggested threshold, skipped pulls and results. Mixed targets, major cooldowns, shared pulls, late starts or missing readings can exclude a fight. Unpaired candidates expire after ten minutes. A positive B minus A means A was quicker.
+5. Use `/stempo trials pause` to keep results, `/stempo trials resume` to continue, or `/stempo trials reset` to remove them. Changing a threshold for the trial is manual. Choose the setting you want afterwards.
+
+A speed recommendation needs at least eight decisive pairs, both pull orders, a consistent direction and a median advantage of at least 5% and 0.35 seconds. Differences under 0.25 seconds count as ties. A sufficiently large observed health penalty can block a recommendation. Mid-fight cap time is a proxy for wasted Energy. Health loss is net change, including healing. Combat XP/hour uses equal matched rewards and excludes travel. Outside damage, crits, overlapping XP and gear changes can still skew results. Start a new trial after major changes.
+
+### Review your Rogue
+
+| Command | Use |
+| --- | --- |
+| `/stempo accuracy` | Check predicted next cues against later eligible recommendations. Damage error sums absolute differences against matched spell totals and divides by observed damage. After three consecutive misses for an ability its optional next tile is withheld until an eligible forecast agrees again. |
+| `/stempo timeline` | Select a timestamp in the latest fight. Compare events at the same elapsed time with one of five earlier fights. The strips scale independently. `/stempo timeline 4` selects the fourth recorded cue. |
+| `/stempo trends` | Compare the latest five saved fights with the prior five for matching gear and spell ranks. The original text report and weighted options remain available. |
+| `/stempo efficiency` | Review estimated XP/hour by area. Read the enemy comparison in chat. Compare two areas at one player level with at least five eligible returns over 45 seconds in each. Other rewards can overlap kills. |
+| `/stempo recovery` | Check current health against the 80th percentile of net loss over at least four comparable local pulls. Food and bandage estimates need two observed breaks of each kind. Healing from other sources can influence them. |
+| `/stempo encounters` | Browse 45 encounter notes and the session’s observed priority casts. Reminders are contextual. Cast warnings require readable evidence. You must coordinate with the group yourself. |
+| `/stempo theme accessible` | Add action letters and symbols. Alternatives are `classic`, `frost` and `ember`. Use `/stempo motion off` to reduce motion. |
+| `/stempo hud compact` | Place the HUD beside Zygor or another guide using `/stempo unlock`, drag, then `/stempo lock`. No guide integration is required. |
+
+### Try gear and strategy changes
+
+Use `/stempo lab demo` to start from practice data or `/stempo lab live` after a readable encounter. Check the source label. Lab changes stay separate from live settings.
+
+| Command | Inputs and output |
+| --- | --- |
+| `/stempo upgrades` | Compare a Lab candidate, if set, and the effect of changing each hand’s mean hit by 5%. |
+| `/stempo upgrades weapon 92 2.6 38 1.6 dagger` | Enter mean main-hand hit, speed, mean off-hand hit after penalties, speed and `dagger` or `strike`. Dagger comparisons assume a valid rear position. |
+| `/stempo upgrades enchant 5 0 0.01` | Model +5 main-hand hit damage and one percentage point of crit. The middle number changes off-hand damage. Convert procs to an expected effect yourself. |
+| `/stempo upgrades talents 2 5 3` | Compare Improved Sinister Strike, Lethality and Improved Slice and Dice ranks. Check that your build can afford the ranks. |
+| `/stempo upgrades poisons` | Compare Instant and Deadly applications. The poison column estimates total damage. |
+| `/stempo chain 3` | Model one to five consecutive pulls with Energy carryover. Compare only available actions. A delayed burst row requires an eligible cooldown and at least two pulls. |
+
+**Data controls.** Replays, cast records and area comparisons stay in memory. Use `/stempo virtuoso memory on` to save up to 15 timing samples per supported ability for this character. `/stempo virtuoso memory off` removes stored timing samples. Equipment and talent changes invalidate calibration. Fight summaries use the independent `/stempo history save on` setting. No report is transmitted automatically.
+
+[Accuracy, Arsenal, themes and encounter previews](Virtuoso-tools.png) · [Apex preview](Apex-preview.png)
 
 ## 11.0 · Apex
 
@@ -46,16 +90,19 @@ Use `/stempo potion 13446`, `/stempo bandage 14530` or `/stempo food ITEMID` to 
 
 Apex recognizes Whitemane, Doan, Herod and Baron Geddon. Encounter hints depend on creature identity. Specific warnings require matching spell data. A missing cue does not imply a safe cast or safe pull. The new replay, practice and route history lasts for the session. Your existing saved summaries remain subject to the history setting.
 
-## Offline model checks
+## Offline test selection
 
-This repository includes a selection of offline tests. From the repository root, use Lua 5.1 to run the Lab, mock client, planning and interrupt checks.
+The repository includes focused tests for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
 
 ```sh
-lua5.1 tests/lab110.lua
+lua5.1 tests/trials120.lua
+lua5.1 tests/arsenal120.lua
+lua5.1 tests/studio120.lua
+lua5.1 tests/virtuoso120.lua
 lua5.1 tests/apex110.lua
+lua5.1 tests/lab110.lua
 lua5.1 tests/engine100.lua
 lua5.1 tests/switch.lua
 ```
- The downloadable addon ZIP contains only the runtime folder.
 
-**ZIP SHA-256** `55C3580999A7DBBD5421B309F7F3A79DBDF505E46EAC7CC45A0466320E54F4EF`
+**ZIP SHA-256** `DF3F292BB2C41057C63379C9C4A8A9F57AE995D3F450F6A28F47E509528C07BA`

@@ -33,9 +33,10 @@ local function clean()
     return {responses={},adjust={},kills={},routes={},pairs={},windows={},bosses={},poisons={},best={},depth=0,slow=0,fast=0,
         limited=0,cost=0,checks=0,food=0,bandage=0,other=0,gaps=0,deaths=0}
 end
-function ns.ResetApex()
+function ns.ResetApex(reset)
     state=clean()
     ns.apex=state
+    if ns.InitVirtuoso then ns.InitVirtuoso(reset) end
     for _,key in ipairs({"apexBandage","apexPotion"}) do
         local n=ns.db[key]
         if not finite(n,1,9999999) or n%1~=0 then ns.db[key]=nil end
@@ -62,6 +63,7 @@ function ns.ApexReaction(key,dt)
     for i,n in ipairs(row.times) do t[i]=n end
     table.sort(t)
     row.n=#t
+    row.upper=row.n>=8 and t[math.ceil(row.n*.75)] or nil
     row.median=(t[math.floor((#t+1)/2)]+t[math.ceil((#t+1)/2)])/2
 end
 function ns.AdaptApex(s,m)
@@ -80,7 +82,10 @@ function ns.AdaptApex(s,m)
     local row=a.responses[move]
     if row and row.n>=5 then
         local before=m.margin
-        m.margin=max(before,min(.6,row.median))
+        -- Allow up to 80 ms extra for variable responses, without delaying
+        -- interrupts or changing the player's chosen minimum.
+        local jitter=row.upper and min(.08,max(0,row.upper-row.median)) or 0
+        m.margin=max(before,min(.6,row.median+jitter))
         -- Preserve headroom to avoid capping while the player reacts.
         m.personalPool=-min(5,(m.margin-before)*s.regen)
         m.reactionSamples=row.n
@@ -109,7 +114,7 @@ function ns.ApexXP(gain,now)
         a.xp={value=gain,at=now,ambiguous=a.xp and now-a.xp.at<=.65 or false}
     end
 end
-local function closeGap(a,key,now)
+local function closeGap(a,key,now,area)
     local r=a.pending
     if not r then return end
     a.pending=nil
@@ -120,6 +125,7 @@ local function closeGap(a,key,now)
     local rest=r.rest and max(0,min(30,(r.restEnd or now)-r.rest)) or 0
     if r.kind then a[r.kind]=a[r.kind]+rest end
     a.other=a.other+gap-rest
+    if ns.VirtuosoReturn then ns.VirtuosoReturn(r,key,gap,rest,area) end
     if key==r.key and r.xp and not r.ambiguous and gap<=30 then
         push(a.routes,{key=key,xp=r.xp,dt=r.dt,gap=gap,level=r.level},64)
     end
@@ -127,7 +133,8 @@ end
 function ns.ApexStart(p,now)
     local a=state
     if not a then return end
-    if p.full and p.key and p.key:match("/field$") then closeGap(a,p.key,now)
+    if ns.VirtuosoStart then ns.VirtuosoStart(p,now) end
+    if p.full and p.key and p.key:match("/field$") then closeGap(a,p.key,now,p.area)
     else a.pending=nil end
     a.xp=nil
     local prev=a.previous
@@ -161,7 +168,8 @@ function ns.ApexKill(p,now)
         r.at,r.n,r[bucket]=now,#r.hist,r[bucket]+1
         a.weights=r
     end
-    local row={key=p.key,at=now,dt=dt,level=p.key:match("/(%d+)/")}
+    if ns.VirtuosoKill then ns.VirtuosoKill(p,now) end
+    local row={key=p.key,area=p.area,at=now,dt=dt,level=p.key:match("/(%d+)/")}
     if p.key:match("/field$") then
         if a.xp and now-a.xp.at>=0 and now-a.xp.at<=.65 then
             row.xp,row.ambiguous=a.xp.value,a.xp.ambiguous
@@ -234,12 +242,7 @@ end
 
 -- Boss hints are keyed on public creature IDs and explicit spell evidence.
 -- No timer is armed from a guessed spawn or an elapsed boss phase.
-local bosses={
-    [3977]={name="Whitemane",hint="Keep Kick for a heal",heal=true},
-    [6487]={name="Doan",hint="Watch for Detonation",spell=9435,warning="Detonation · move away"},
-    [3975]={name="Herod",hint="Watch for Whirlwind",spell=8989,warning="Whirlwind · back away"},
-    [12056]={name="Geddon",hint="Watch for Inferno",spell=19695,warning="Inferno · move away"}
-}
+local bosses=ns.roster
 function ns.ApexBoss(p)
     if not p or not p.key or not (p.key:find("party$") or p.key:find("raid$") or p.key:find("Boss$")) then return end
     return bosses[tonumber(p.key:match("^(%d+)/"))]
@@ -252,6 +255,12 @@ function ns.BossCast(s,id,name,ends)
     elseif b.heal and ns.IsHealingCast(name,id) then
         s.mechanic="Whitemane · heal"
         s.bossHeal=true
+    elseif name and ns.IsHealingCast(name,id) then
+        s.bossObserved=b.name.." · healing cast"
+    elseif name and ns.ControlCast(name,id) then
+        s.bossObserved=b.name.." · control cast"
+    elseif id and ns.db.dangerIDs[id] then
+        s.bossObserved=b.name.." · marked spell"
     else return end
     s.planExpiry=min(s.planExpiry or math.huge,ends/1000)
     if not state.bosses[b.name] then state.bosses[b.name]=0 end
@@ -291,6 +300,7 @@ local function invalidate()
     a.record,a.previous,a.pending,a.xp,a.sample,a.compare=nil,nil,nil,nil,nil,nil
     a.last,a.active,a.preview,a.lastWeapon=nil,nil,nil,nil
     a.options,a.course,a.windows,a.weights=nil,nil,{},nil
+    if ns.InitVirtuoso then ns.InitVirtuoso(true) end
     ns.ResetPace()
 end
 function ns.ApexBook(b)
@@ -304,6 +314,7 @@ local changed={PLAYER_EQUIPMENT_CHANGED=true,PLAYER_TALENT_UPDATE=true,TRAIT_CON
 function ns.ApexEvent(event,arg)
     local a=state
     if not a then return end
+    if ns.VirtuosoEvent then ns.VirtuosoEvent(event) end
     if changed[event] then
         if event~="PLAYER_EQUIPMENT_CHANGED" then a.pin=nil end
         invalidate()
@@ -324,7 +335,11 @@ function ns.ApexEvent(event,arg)
     elseif event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_DEAD" then
         if a.active then
             a.index,a.alternate,a.last=1,nil,nil
-            if #a.active.rows>0 then a.last=a.active a.last.elapsed=GetTime()-a.active.at end
+            if #a.active.rows>0 then
+                a.last=a.active
+                a.last.elapsed=GetTime()-a.active.at
+                if ns.VirtuosoFight then ns.VirtuosoFight(a.last) end
+            end
         end
         if event=="PLAYER_DEAD" then
             a.deaths=a.deaths+1
@@ -342,7 +357,10 @@ function ns.ApexEvent(event,arg)
             return ns.db.survival and (ns.db.layoutMode=="apex" or ns.db.layoutMode=="compact")
         elseif a.pending and a.pending.rest and not a.pending.restEnd then
             local hp=ns.ApexHealth("player")
-            if hp and hp>=.99 then a.pending.restEnd=GetTime() end
+            if hp then
+                a.pending.restHP=hp
+                if hp>=.99 then a.pending.restEnd=GetTime() end
+            end
         end
     end
 end
@@ -362,7 +380,7 @@ local function snapshot(s)
     local off=stats and stats.offLow and stats.offHigh and m.offSpeed and (stats.offLow+stats.offHigh)*.5
     local a=state
     local fresh=a.untilTime and a.untilTime>=GetTime()
-    return {pair=b.weaponID and (b.weaponID.."/"..(b.offhandID or 0)),hasDagger=b.hasDagger,hp=s.targetHP,playerHP=a.raw,incoming=fresh and a.dps or nil,main=m.mainSwing,speed=m.speed,off=off,
+    return {enemy=ns.CurrentPull() and ns.CurrentPull().key,pair=b.weaponID and (b.weaponID.."/"..(b.offhandID or 0)),hasDagger=b.hasDagger,hp=s.targetHP,playerHP=a.raw,incoming=fresh and a.dps or nil,main=m.mainSwing,speed=m.speed,off=off,
         offSpeed=m.offSpeed,dagger=s.hasDagger==true and s.config.dagger==true,known=k,
         strike=m.strike,backstab=m.backstab,evis=m.evis,crit=m.crit,bonus=ns.BonusRate(s.known[ns.Builder(s)]),
         strikeCost=m.strikeCost,backstabCost=m.backstabCost,evisCost=m.evisCost,sliceCost=s.cost and s.cost.slice,
@@ -378,7 +396,7 @@ function ns.ApexCast(id,s,now)
         local r=a.pending
         if id==itemSpell(ns.db.foodID) then r.kind="food"
         elseif id==itemSpell(ns.db.apexBandage or 14530) then r.kind="bandage" end
-        if r.kind then r.rest=now end
+        if r.kind then r.rest=now r.restStartHP=ns.ApexHealth('player') end
     end
     if not s or not s.known or not a.active then return end
     for move,spell in pairs(s.known) do
@@ -398,6 +416,7 @@ function ns.ApexDecision(s,key,reason,now)
     a.extra=s.cleaveWindow or s.extraRisk or nil
     if s.config.survival and a.untilTime and a.untilTime>now and a.ttd and a.ttd<=5 then
         s.riskTime=a.ttd
+        if ns.VirtuosoSurvival then ns.VirtuosoSurvival(s) end
         if a.hp<=.35 and (ns.db.layoutMode=="apex" or ns.db.layoutMode=="compact") then s.potion=potion() end
     end
     local r=a.current
@@ -406,6 +425,7 @@ function ns.ApexDecision(s,key,reason,now)
         local data=snapshot(s)
         r={at=now-a.active.at,key=key,reason=reason,enemy=p and p.key,cp=s.cp,energy=s.energy,model=data,
             nextMove=s.previewPlan and s.previewPlan.steps[2],threat=s.threatWarning,cc=s.ccRisk}
+        if ns.VirtuosoCue then ns.VirtuosoCue(s,r,a.current) end
         push(a.active.rows,r,96)
         a.current=r
         if data then a.sample=data end
@@ -419,12 +439,17 @@ function ns.ApexHide()
 end
 function ns.ApexLabel(s)
     local a=state
+    if s.askKick and not s.defense then return "Kick unavailable · call for backup",true end
     if s.confidence=="Priority" then
+        if s.repeatCast and s.interruptible and not s.defense and not s.bossHeal then
+            return (s.healing and "Heal" or "Danger").." · seen "..s.repeatCast.." times",true
+        end
         if s.defense and s.potion and not s.interruptible then return "Defense · potion ready",true end
         return s.bossHeal and "Priority · stop the heal" or s.insight,true
     end
     if s.mechanic then return s.mechanic,true end
     if s.riskTime then
+        if s.escapeNow then return s.potion and "Adds · potion ready · escape" or "Adds · check escape now",true end
         if s.potion then return "Potion ready · check escape",true end
         return fmt("%s ~%.1fs · check escape",a.extra and "Adds" or "Risk",s.riskTime),true
     end
@@ -433,6 +458,7 @@ function ns.ApexLabel(s)
     if s.ccRisk then return "Control nearby · hold cleave",true end
     if s.pooling then return "Keep Energy for Kick",true end
     if s.packReserve or s.saveForNext then return "Save burst for next pull" end
+    if s.bossObserved then return s.bossObserved,true end
     if s.boss then return s.boss.hint end
     if s.model and s.model.weights and ns.db.layoutMode=="apex" and s.pace=="closing" then
         return fmt("%s · %d pulls",s.confidence,s.model.weights.n)

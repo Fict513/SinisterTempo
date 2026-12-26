@@ -33,6 +33,19 @@ function ns.SelectFinisher(s,prior,plans)
     s.fixedPlan=preferredLine
     if atLeast(preferredLine,best,.975) then best=preferredLine end
     if atLeast(priorLine,best,.975) then best=priorLine end
+    if s.config.autoFinish and s.config.goal=="xp" and s.chain and ns.BestCycle and not priorLine then
+        local a=ns.CurrentPull()
+        if a and a.key and not a.mixed then
+            if not a.cycleChecked then
+                a.cycleCP=ns.BestCycle(a.key,s)
+                a.cycleChecked=true
+            end
+            if a.cycleCP and a.cycleCP~=best.threshold then
+                local alt=plans and plans[a.cycleCP] or ns.PlanHorizon(s,a.cycleCP)
+                if alt and not alt.limited and atLeast(alt,best,.975) then best=alt end
+            end
+        end
+    end
     -- Do not postpone an affordable finisher on a dying target just to
     -- spend spare points on a speculative hit.
     if s.context=="dying" and s.cp>=preferred and best.threshold>s.cp and s.usable.evis then
@@ -54,7 +67,7 @@ function ns.PrepareOptimizer(s,previous,lastKey,now)
     m.forecastRate=s.routeRegen or s.regen
     if not positive(m.forecastRate) then return end
     if s.chain and s.lifetime and s.lifetime<4 and positive(m.strikeCost) then
-        local gap=ns.Goal(s)=="xp" and ns.PullGap()
+        local gap=ns.Goal(s)=="xp" and ((ns.ChainGap and ns.ChainGap(s)) or ns.PullGap())
         s.recovery=gap or 1
         local hold=ns.Goal(s)=="dps" and 0 or min(s.maximum,max(0,m.strikeCost-m.forecastRate*s.recovery))
         m.reserve=max(min(s.maximum,hold+(hold>0 and m.personalPool or 0)),s.poolCost or 0,s.escapeCost or 0)

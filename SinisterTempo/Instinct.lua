@@ -26,7 +26,7 @@ function ns.ReadDecision(s,key,reason,detail)
     ns.TrackSetup(s,GetTime())
     local p=s.encounterPlan
     local label="Guidance"
-    s.nextMove,s.previewPlan=nil,nil
+    s.nextMove,s.previewPlan,s.shadowNext=nil,nil,nil
     if offensive[reason] and s.valid and s.melee and s.model and not (s.interruptible or s.switchLeft
         or s.confirmEnergy or s.controlled or s.defense or s.threatWarning or s.ccRisk or s.mechanic or s.actionDeadline or s.stealth or s.busy or s.pooling) then
         -- A single unbranched trace cannot support a follow-up cue.
@@ -34,7 +34,12 @@ function ns.ReadDecision(s,key,reason,detail)
             label=p.stable and p.complete and (p.count or 0)>1 and "Stable" or "Estimate"
             local nextKey=p.steps[2]
             if (p.safeCount or 1)>=2 and not p.pressure and p.stable~=false and nextKey and ns.book.icons[nextKey] and s.known[nextKey] then
-                s.previewPlan,s.nextMove=p,ns.book.labels[nextKey] or nextKey
+                if ns.VirtuosoTrust and not ns.VirtuosoTrust(nextKey) then
+                    s.shadowNext=nextKey
+                    label="Rechecking"
+                else
+                    s.previewPlan,s.nextMove=p,ns.book.labels[nextKey] or nextKey
+                end
             end
         end
     elseif reason=="INTERRUPT" or reason=="DEFEND" or reason=="SWITCH" then label="Priority" end
@@ -161,7 +166,8 @@ function ns.ShowInstinct(parent,s)
     if mode=="momentum" then momentum(hud,s,side,factor,parent) end
     hud.note:SetShown(mode=="training")
     if mode=="training" then
-        if urgent then hud.note:SetTextColor(1,.55,.32) else hud.note:SetTextColor(.91,.82,1) end
+        if ns.db.vTheme=="accessible" and urgent then hud.note:SetTextColor(1,.96,.25)
+        elseif urgent then hud.note:SetTextColor(1,.55,.32) else hud.note:SetTextColor(.91,.82,1) end
         hud.note:SetText(custom or s.insight or "")
     end
     local count=(mode=="advanced" or mode=="momentum") and 2 or mode=="predictive" and 1 or 0

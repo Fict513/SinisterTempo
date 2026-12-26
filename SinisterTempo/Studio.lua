@@ -4,7 +4,7 @@ local fmt=string.format
 -- Optional locale packs register overrides before Studio.lua. Missing keys
 -- use the default label. Never translate slash tokens or exported data.
 local locale=GetLocale and GetLocale() or "enUS"
-local labels={apexView="Apex",dashboard="Dashboard",sessionView="Session",reviewView="Training",gearView="Equipment",setupView="Setup",
+local labels={virtuosoView="Virtuoso",apexView="Apex",dashboard="Dashboard",sessionView="Session",reviewView="Training",gearView="Equipment",setupView="Setup",
     shareView="Profiles",focusView="Next practice",closeView="Close",applyView="Apply",prevView="Back",nextView="Next"}
 local translations={
     deDE={dashboard="Übersicht",sessionView="Sitzung",reviewView="Training",gearView="Ausrüstung",setupView="Einrichtung",
@@ -58,7 +58,7 @@ local function pct(n,d) return ns.Percent(n,d) end
 local function mean(n,d) return d>0 and fmt("%.2fs",n/d) or "—" end
 local text,rect,button=ui.text,ui.rect,ui.button
 local pages={}
-local tabs={"sessionView","reviewView","gearView","apexView","setupView","shareView"}
+local tabs={"virtuosoView","sessionView","reviewView","gearView","apexView","setupView","shareView"}
 local function tile(p,i,title,big,note,n,d)
     local x=24+((i-1)%3)*226
     local y=i>3 and 230 or 125
@@ -120,7 +120,7 @@ function pages.gearView(p)
     tile(p,6,"Gear response",a.samples>=4 and mean(a.react,a.samples) or "—",a.samples.." recent samples")
     text(p,24,341,646,"Equipment history","gold",15)
     text(p,24,368,660,"Recent cast matches for this weapon pair and learned ranks. Poison share uses recognized damage in eligible meter fights since the last gear or talent reset.","muted",14,41)
-    button(p,"tactics",24,428,156,"Weapons","tactics")
+    button(p,"tactics",24,428,156,"Upgrades","upgrades")
     button(p,"poisons",190,428,156,"Poisons","poisons")
     button(p,"supplies",356,428,156,"Bags","supplies")
     button(p,"outcomes",522,428,159,"Calibration","outcomes")
@@ -193,18 +193,19 @@ function pages.shareView(p)
     end
 end
 ns.ApexPages(pages,tile)
+ns.VirtuosoPages(pages,tile)
 local function show(p)
     if not p:IsShown() or InCombatLockdown() then return end
     local w,h=UIParent:GetWidth(),UIParent:GetHeight()
     if w and h and w>8 and h>8 then p:SetScale(math.min(1,(w-8)/706,(h-8)/486)) end
     ui.begin(p)
     ui.icon(p,24,12,44,"Interface\\AddOns\\SinisterTempo\\Media\\Badge.tga")
-    text(p,79,15,384,"Sinister Tempo   /   Apex","gold",21,37)
-    text(p,468,22,100,"11.0","muted",13,24,"RIGHT")
+    text(p,79,15,384,"Sinister Tempo   /   Virtuoso","gold",21,37)
+    text(p,468,22,100,"12.0","muted",13,24,"RIGHT")
     button(p,"close",586,18,95,L.closeView,function() p:Hide() end)
     for i,k in ipairs(tabs) do
         local tab=k
-        button(p,k,24+(i-1)*111,68,103,L[k],function()
+        button(p,k,24+(i-1)*95,68,87,L[k],function()
             p.page,p.draft,p.notice,p.preview=tab,nil,nil,nil
             if tab=="shareView" then p.box:SetText(ns.ExportSettings() or "") end
             show(p)
@@ -247,7 +248,7 @@ function ns.OpenStudio(cmd,code)
         ns.studio=p
     end
     local p=ns.studio
-    p.page=cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
+    p.page=ns.VirtuosoViews[cmd] or cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
     p.notice,p.preview,p.draft=nil,nil,nil
     if p.page=="shareView" then p.box:SetText(cmd=="export" and ns.ExportSettings() or code or "") end
     p:Show()

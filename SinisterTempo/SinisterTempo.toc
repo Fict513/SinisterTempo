@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Sinister Tempo
 ## IconTexture: Interface\AddOns\SinisterTempo\Media\Badge.tga
-## Notes: Apex. Every strike on time. PvE Rogue rotation advisor for WoW Forever. Use /stempo panel.
-## Version: 11.0.0
+## Notes: Virtuoso. Every strike on time. PvE Rogue rotation advisor for WoW Forever. Use /stempo panel.
+## Version: 12.0.0
 ## SavedVariablesPerCharacter: SinisterTempoDB
 
 Locale.lua
@@ -41,9 +41,14 @@ Health.lua
 Minimap.lua
 Widgets.lua
 Scorecard.lua
+Roster.lua
 Apex.lua
 Lab.lua
 Review.lua
+Trials.lua
+Virtuoso.lua
+Arsenal.lua
+Console.lua
 Studio.lua
 Panel.lua
 Quick.lua

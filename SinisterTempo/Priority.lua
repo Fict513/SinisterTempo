@@ -17,6 +17,7 @@ function ns.BladeAllowed(cfg)
 end
 
 function ns.Builder(s)
+    if s.snapshotBuilder then return s.snapshotBuilder end
     if s.hasDagger~=false and s.config.dagger and s.known.backstab and (s.usable.backstab or s.low.backstab) then
         return "backstab"
     end

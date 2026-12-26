@@ -56,6 +56,7 @@ local function prepare(i,base)
     scenario("gap",2,0,60)
     scenario("pack",1,1,4,true)
     scenario("pulls",1,1,5,true)
+    scenario("burstFrom",1,1,c.pulls,true)
     scenario("maximum",100,1,1000)
     scenario("energy",c.maximum,0,c.maximum)
     scenario("cp",0,0,5,true)
@@ -155,7 +156,9 @@ local function replay(c,strategy,forced,a,b)
     local builder=c.builder
     local rate=c.tickPeriod and c.tickGain/c.tickPeriod or c.regen
     local nominal=swingRate+c[builder]*min(1,rate/c[builder.."Cost"])*landed
-    local function active(k) return c.known[k] and cd[k]<=now+eps end
+    local function active(k)
+        return c.known[k] and (pull>=c.burstFrom or k=="evasion") and cd[k]<=now+eps
+    end
     local function choose()
         if r.actions==0 and forced then return forced end
         local pressure=c.incoming*enemies

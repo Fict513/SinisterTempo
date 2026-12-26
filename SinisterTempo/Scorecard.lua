@@ -80,7 +80,7 @@ end
 function ns.ScoreDecision(s,key,reason,now)
     local a=ns.CurrentPull()
     if not active or not a or not a.key or not s.valid or s.known~=ns.book.known or s.switchLeft
-        or s.interruptible or s.defense or s.controlled or s.stealth or s.melee==false then
+        or s.interruptible or s.defense or s.controlled or s.stealth or s.pooling or s.melee==false then
         return ns.InvalidateScore()
     end
     if active.gear~=setup() then active.mixed=true end
@@ -93,8 +93,11 @@ function ns.ScoreDecision(s,key,reason,now)
     -- Compare the earlier forecast with a fresh eligible cue after the
     -- resources have actually changed. A delayed echo is not a new cue.
     if waiting and (s.cp~=waiting.cp or s.energy~=waiting.energy or waiting.cooldown and key~=waiting.previous) then
-        increment("tested")
-        if key==waiting.key then increment("agreed") end
+        if ns.VirtuosoForecast then ns.VirtuosoForecast(waiting.key,key) end
+        if not waiting.shadow then
+            increment("tested")
+            if key==waiting.key then increment("agreed") end
+        end
         waiting=nil
     end
     if not current or current.key~=key or current.pull~=a or current.cp~=s.cp or current.known~=s.known then
@@ -134,13 +137,14 @@ function ns.ScoreCast(id,s,key,reason,now)
         local energy=math.min(price,(now-v.capped-1-s.config.margin)*s.regen)
         increment("late")
         increment("lost",hit*energy/price)
+        if ns.VirtuosoLost then ns.VirtuosoLost(key,hit*energy/price) end
         increment("avoidable",energy)
     end
     increment("available")
-    if s.previewPlan and s.nextMove then
-        increment("shown")
+    if s.previewPlan and s.nextMove or s.shadowNext then
+        if not s.shadowNext then increment("shown") end
         waiting={pull=v.pull,known=s.known,at=now,cp=s.cp,energy=s.energy,previous=key,
-            cooldown=key=="rush" or key=="blade" or key=="cold",key=s.previewPlan.steps[2]}
+            cooldown=key=="rush" or key=="blade" or key=="cold",shadow=s.shadowNext,key=s.shadowNext or s.previewPlan.steps[2]}
     end
 end
 function ns.ScoreEnd(last)

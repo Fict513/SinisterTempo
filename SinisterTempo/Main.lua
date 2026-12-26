@@ -442,14 +442,18 @@ local function update()
         if lastReason~="PREPARE" and s.kickDelay and displayed.kickDelay
            and s.castEnd==displayed.castEnd then s.kickBuffer=0.04 end
     end
-    ns.PrepareOptimizer(s,not freshChoice and displayed,not freshChoice and lastKey,GetTime())
-    ns.MomentumContext(s,GetTime())
+    -- The spellbook, energy flags and weapon do not change during one
+    -- synchronous decision. Reuse this builder and one timestamp throughout.
+    local decidedAt=GetTime()
+    if s.valid and s.known and s.usable and s.low then s.snapshotBuilder=ns.Builder(s) end
+    ns.PrepareOptimizer(s,not freshChoice and displayed,not freshChoice and lastKey,decidedAt)
+    ns.MomentumContext(s,decidedAt)
     local key, reason, detail = ns.Choose(s)
     if s.model then key,reason,detail=ns.RefineChoice(s,key,reason,detail) end
-    key,reason,detail=ns.Coordinate(s,key,reason,detail,GetTime())
+    key,reason,detail=ns.Coordinate(s,key,reason,detail,decidedAt)
     if s.model then
         s.encounterSeconds=s.lifetime or s.typical
-        key,reason,detail=ns.EvaluateRoutes(s,key,reason,detail,GetTime())
+        key,reason,detail=ns.EvaluateRoutes(s,key,reason,detail,decidedAt)
     end
     if s.switchOnly and s.confirmEnergy then
         hide("HIDDEN","Waiting for Energy to update after Kick.")
@@ -459,7 +463,7 @@ local function update()
         and not (reason=="DEFEND" and key~="gouge") then
         key,reason,detail=ns.Guide(s),"CONFIRM",nil
     end
-    key,reason,detail=ns.ConfirmAction(s,key,reason,detail,GetTime())
+    key,reason,detail=ns.ConfirmAction(s,key,reason,detail,decidedAt)
     if reason=="SWITCH" then
         if lastReason=="SWITCH" and previousSwitch~=s.switchUnit then ns.RecapNewSwitch() end
         s.castEnd,s.castLeft=s.switchEnd,s.switchLeft
@@ -519,11 +523,12 @@ local function update()
     end
     ns.MomentumResult(s)
     ns.ReadDecision(s,key,reason,detail)
-    ns.ApexDecision(s,key,reason,GetTime())
-    ns.ScoreDecision(s,key,reason,GetTime())
+    ns.ApexDecision(s,key,reason,decidedAt)
+    ns.ScoreDecision(s,key,reason,decidedAt)
+    if ns.TrialDecision then ns.TrialDecision(s,key,reason,decidedAt) end
     ns.CountForecast(s)
-    ns.WatchDecision(s,key,reason,GetTime())
-    ns.ObserveCue(s,reason,key,GetTime())
+    ns.WatchDecision(s,key,reason,decidedAt)
+    ns.ObserveCue(s,reason,key,decidedAt)
     ns.RecapObserve(s, reason, key, detail)
     ns.Render(s, key, reason, threshold)
 end
@@ -1120,6 +1125,12 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         end
         return
     end
+    -- A power notification is only a request for a fresh snapshot. The
+    -- frame already filters it to the player. No history consumes this event.
+    if event=="UNIT_POWER_UPDATE" then
+        if started and (refreshBook or ns.db.enabled or ns.db.unlocked) then queue() end
+        return
+    end
     if event=="PLAYER_XP_UPDATE" then
         if started and ns.IsPlayerUnit(arg) then ns.MeasureXP() end
         return
@@ -1133,6 +1144,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         end
         if ns.ApexEvent(event,arg) then queue() end
         ns.ScoreEvent(event)
+        if ns.TrialEvent then ns.TrialEvent(event,arg) end
         ns.OutcomeEvent(event)
     end
     if event=="UNIT_COMBAT" then
@@ -1268,6 +1280,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     if event=="UNIT_SPELLCAST_SUCCEEDED" then
         local success=ns.PlayerSuccess(arg,third)
         ns.ApexCast(success,displayed,GetTime())
+        if ns.TrialCast then ns.TrialCast(success,displayed,GetTime()) end
         ns.DefenseSuccess(success)
         if success and ns.book and success==ns.book.known.kick then
             local bar=ns.CastBar(fourth)
@@ -1324,6 +1337,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         if ns.TrainingPending() then refreshBook=true end
         local finished = ns.RecapEnd()
         if finished then ns.ScoreEnd(ns.LastFight()) end
+        if ns.TrialEnd then ns.TrialEnd(finished and ns.LastFight() or nil) end
         if finished and ns.db.enabled and not outside then
             if ns.db.summary then ns.PrintSummary() end
             if ns.db.coach then ns.PrintCoach() end

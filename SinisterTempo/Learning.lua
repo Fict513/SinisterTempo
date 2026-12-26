@@ -11,7 +11,8 @@ local function finite(v,lo,hi)
 end
 
 function ns.InitLearning(reset)
-    if ns.ResetApex then ns.ResetApex() end
+    if ns.InitTrials then ns.InitTrials(reset) end
+    if ns.ResetApex then ns.ResetApex(reset) end
     if ns.ResetMomentum then ns.ResetMomentum() end
     if ns.InitScores then ns.InitScores(reset) end
     if ns.InitFieldbook then ns.InitFieldbook(reset) end
@@ -105,6 +106,7 @@ function ns.FinishPull(now)
     ns.RecordKill(a,now)
     ns.MomentumEnd(a,now)
     ns.ScoreKill(a,now)
+    if ns.TrialKill then ns.TrialKill(a,now) end
     if ns.ApexKill then ns.ApexKill(a,now) end
     if a.full and a.key and a.key:match("/field$") then ns.TrackEnd(now) end
     stats.kills=stats.kills+1

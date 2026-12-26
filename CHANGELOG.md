@@ -1,5 +1,34 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 12.0.0 · Virtuoso
+
+[Download the installable WoW Forever ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v12.0.0/SinisterTempo-12.0.0-WoW-Forever.zip) · [Player guide](https://github.com/Fict513/SinisterTempo/blob/v12.0.0/README.md) · [Dashboard preview](https://github.com/Fict513/SinisterTempo/blob/v12.0.0/Virtuoso-preview.png)
+
+Which finisher threshold is faster on your usual enemies? Compare two settings with matched kills, see how often each wins, and check the health and Energy costs. Your Rogue stays under your control. Personal trials and saved response times are opt-in.
+
+Run `/stempo check` after starting the game, then open `/stempo virtuoso` outside combat. Use `/stempo lab demo` followed by `/stempo chain 3` to try the planner without collecting any fights.
+
+| Version | Included in this release |
+| --- | --- |
+| 11.1 · Precision | Track next-cue agreement and damage error by ability, flag unreliable forecasts, check Energy tick drift and show median, 95th percentile and peak update costs. Reuse public resource readings when safe. |
+| 11.2 · Muscle Memory | Give variable responses a small planning margin, separate pooling from late casts at full Energy and optionally remember response times on this character. |
+| 11.3 · Arsenal | Compare hypothetical weapon pairs, flat enchant effects, talent ranks and poison combinations with a common baseline. |
+| 11.4 · Predator | Include return time in eligible opener and finisher comparisons. Model another builder, spending now, different thresholds and delaying burst until the second pull. |
+| 11.5 · Dungeon Master | Expand to 45 identified enemies, track repeated priority casts and signal when Kick is unavailable and the group may need to cover. |
+| 11.6 · Guardian | Flag urgent multi-attacker pressure. Compare recent net health losses and observed food and bandage recovery before a similar pull. |
+| 11.7 · Expedition | Compare XP and downtime by area and player level, alongside the existing enemy-type breakdown. Keep the compact layout beside your guide. |
+| 11.8 · Combat Analyst | Select a timestamp and compare two fights. Inspect forecast misses, damage opportunities at the Energy cap and saved trends. |
+| 11.9 · Refinement | Add a new dashboard, four HUD palettes, accessible action markers, reduced-motion controls and validation for stored observations. |
+| 12.0 · Virtuoso | Run opt-in personal finisher trials. Review paired results, consistency, uncertainty and a suggested next step. |
+
+### Release checks
+
+- The installable ZIP contains one addon folder and 60 runtime files for WoW Forever 1.60.1.71619, interface 16001.
+- 136 offline Lua 5.1 suites passed on both the packaged and installed addon, including 94,080 priority boundary cases. The release benchmark measured 49.58 microseconds per routine update over three runs of 12,000 simulated updates. A separate installed suite run measured 58.50. Five interleaved comparisons gave median results of 49.25 for 12.0 and 55.25 for 11.0. These are offline CPU timings.
+- Prerelease pending in-game validation of the new UI, encounter hints, resource timing and frame cost. Gear and chain comparisons are estimates. No live DPS, XP or survival increase has been measured.
+
+**ZIP SHA-256** `DF3F292BB2C41057C63379C9C4A8A9F57AE995D3F450F6A28F47E509528C07BA`
+
 ## Sinister Tempo 11.0.0 · Apex
 
 [Download the installable WoW Forever ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v11.0.0/SinisterTempo-11.0.0-WoW-Forever.zip) · [Player guide](https://github.com/Fict513/SinisterTempo/blob/v11.0.0/README.md) · [Apex preview](https://github.com/Fict513/SinisterTempo/blob/v11.0.0/Apex-preview.png)

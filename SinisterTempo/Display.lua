@@ -39,8 +39,15 @@ local alternative={INTERRUPT={1,0.96,0.16},SPEND={0.38,0.79,1},REFRESH={1,1,1},
 alternative.PREPARE=alternative.WAIT
 alternative.HEAL={0.4,1,1}
 alternative.SAVING={0.57,0.83,1}
+local themes={
+    frost={BUILD={.53,.89,1},SPEND={.88,.77,1},REFRESH={.45,1,.92},BURST={.98,.98,1},ENERGY={.53,.81,1}},
+    ember={BUILD={1,.7,.37},SPEND={1,.47,.26},REFRESH={1,.89,.58},BURST={1,.98,.85},ENERGY={1,.78,.51}},
+    accessible={BUILD={.42,.86,1},SPEND={1,.78,.12},REFRESH={1,1,1},HEAL={1,.95,.27},SAVING={.75,.64,1},
+        DEFEND={1,.72,.11},INTERRUPT={1,.94,.05},SWITCH={.62,.92,1},ENERGY={.46,.87,1},WAIT={.94,.85,1}}
+}
 local function tint(reason)
-    return (ns.db.contrast and alternative[reason]) or actionColors[reason] or gold
+    local t=themes[ns.db.vTheme]
+    return (t and t[reason]) or (ns.db.contrast and alternative[reason]) or actionColors[reason] or gold
 end
 
 -- A single contextual detail, updated only while the observed deadline exists.
@@ -282,8 +289,11 @@ local function showEffects(s,reason,texture)
             and maximum and maximum==priorMax and Enum.StatusBarInterpolation then
             ease=Enum.StatusBarInterpolation.ExponentialEaseOut
         end
-        local cpShown,energyShown=ns.DrawResources(pips,energy,ease,s.switchOnly)
-        pointTrack:SetShown(cpShown and cfg.style=="ornate")
+        -- An unchanged public CP count needs no native bar writes. Opaque
+        -- readings always use the direct widget path and clear this cache.
+        local same=points~=nil and points==priorCP and not s.switchOnly
+        local cpShown,energyShown=ns.DrawResources(pips,energy,ease,s.switchOnly,same)
+        if not same then pointTrack:SetShown(cpShown and cfg.style=="ornate") end
         if not cpShown then points=nil end
         if not energyShown then power=nil end
         if cfg.motion then
@@ -915,6 +925,11 @@ function ns.Render(s, key, reason, threshold)
     if key=="blade" and s.cleaveWindow and reason=="HASTE" then heading=L.cleavePair end
     if heal and reason~="SWITCH" then heading=L[reason].." · Heal" end
     if key=="kick" and s.dangerCast and reason~="SWITCH" then heading=L[reason].." · "..L.controlHeading end
+    if ns.db.vTheme=="accessible" then
+        local mark=reason=="INTERRUPT" and "[!] " or reason=="DEFEND" and "[+] " or reason=="SPEND" and "[F] "
+            or reason=="BUILD" and "[B] " or reason=="SWITCH" and "[>] "
+        if mark then heading=mark..(heading or "") end
+    end
     paint(book.icons[key], reason, heading, caption, extra,heal and reason~="SWITCH")
     ns.ShowInstinct(frame,s)
 end
