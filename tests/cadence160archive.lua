@@ -1,0 +1,11 @@
+local make=dofile("tests/cadence160client.lua")
+local w=make("velocity")
+local rows=w.seed(function(x,i) x.xp=100 x.private="must be stripped" x.date=x.date-(4100-i) end,4100)
+assert(#rows==4096 and w.report().capacity==4096 and w.report().xpSamples==4096)
+assert(rows[1].date==rows[4095].date-4094 and not rows[1].private)
+local oldest,second=rows[1],rows[2]
+local s=w.mid()
+assert(w.report().scanned==128 and s.crescendoObservation.result.n==64)
+w.complete(1752,10)
+assert(#rows==4096 and rows[1]==second and rows[1]~=oldest and w.report().xpSamples==4095)
+print("A full Memory IV restore keeps the newest 4,096 validated kills. One kill evicts exactly one prior row.")

@@ -1,0 +1,15 @@
+local make=dofile("tests/cadence160client.lua")
+local w=make("velocity")
+w.cadence("shadow")
+local x=w.cycle(111)
+w.shared=true
+w.begin()
+w.finish()
+w.shared=false
+w.begin()
+assert(not x.xp and not x.gap and w.report().gapSkips==1,w.report().gapReason)
+assert(w.report().gapReason:find("unshared"))
+w.finish()
+w.command("playbook reset")
+assert(w.report().gapSkips==0)
+print("A rejected next pull consumes its predecessor. A later enemy cannot bridge that missing cycle.")

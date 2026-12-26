@@ -87,7 +87,7 @@ function ns.MaestroPages(pages)
             text(p,x+139,y,182,hints[j],"muted",13,45)
         end
         button(p,"bossList",357,402,130,"Commander","encounters",false,nil,nil,45)
-        text(p,496,402,182,"225 encounter profiles","muted",13,45)
+        text(p,496,402,182,"350 encounter profiles","muted",13,45)
     end
     function pages.playbookView(p)
         local m,t=ns.maestro,ns.PlaybookSummary()

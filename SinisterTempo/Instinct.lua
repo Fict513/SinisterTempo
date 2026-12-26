@@ -30,7 +30,7 @@ function ns.ReadDecision(s,key,reason,detail,now)
     local label="Guidance"
     s.nextMove,s.previewPlan,s.shadowNext=nil,nil,nil
     if offensive[reason] and s.valid and s.melee and s.model and not (s.interruptible or s.switchLeft
-        or s.confirmEnergy or s.controlled or s.defense or s.threatWarning or s.ccRisk or s.mechanic or s.actionDeadline or s.stealth or s.busy or s.pooling) then
+        or s.recheck or s.askKick or s.raidCue or s.confirmEnergy or s.controlled or s.defense or s.threatWarning or s.ccRisk or s.mechanic or s.actionDeadline or s.stealth or s.busy or s.pooling) then
         -- A single unbranched trace cannot support a follow-up cue.
         if p and not p.limited and p.steps and p.steps[1]==key then
             label=p.stable and p.complete and (p.count or 0)>1 and "Stable" or "Estimate"
@@ -47,6 +47,7 @@ function ns.ReadDecision(s,key,reason,detail,now)
         end
     elseif reason=="INTERRUPT" or reason=="DEFEND" or reason=="SWITCH" then label="Priority" end
     s.confidence=label
+    if s.model and ns.SettlePreview then ns.SettlePreview(s,now or GetTime()) label=s.confidence end
     if label=="Guidance" and reason=="BUILD" and not detail and not s.threatWarning and not s.crescendoCue
         and not s.momentumWake and not s.pooling and s.energy~=s.maximum then
         s.insight="Guidance  ·  Build a combo point"
@@ -144,7 +145,12 @@ function ns.ShowInstinct(parent,s)
     local mode=ns.db.layoutMode
     local p=s.previewPlan
     local custom,urgent
-    if mode=="apex" or mode=="compact" then
+    if ns.db.contextHUD and mode~="minimal" then
+        custom,urgent=ns.ContextCue(s)
+        if s.raidCue and not s.defense then custom,urgent=s.raidCue,true end
+    end
+    if custom then mode="training"
+    elseif mode=="apex" or mode=="compact" then
         custom,urgent=ns.ApexLabel(s)
         if custom then mode="training"
         elseif mode=="apex" and p and (s.confidence~="Stable" or (s.cp or 0)>=3 or s.cleaveWindow or s.pace=="closing") then
@@ -158,6 +164,8 @@ function ns.ShowInstinct(parent,s)
     local side=settings and (settings.side=="left" and -1 or settings.side=="right" and 1) or ns.db.x>0 and -1 or 1
     local near,far=side==1 and "LEFT" or "RIGHT",side==1 and "RIGHT" or "LEFT"
     local v=ns.db.stage
+    local fit=4
+    if ns.db.contextHUD then side,fit=ns.FitQueue(UIParent:GetWidth(),ns.db.x,ns.db.size,factor,v,settings and settings.side) end
     if hud.scale~=factor or hud.side~=side or hud.size~=ns.db.size or hud.queueStage~=v then
         hud.queueStage=v
         hud.scale,hud.side,hud.size=factor,side,ns.db.size
@@ -187,7 +195,7 @@ function ns.ShowInstinct(parent,s)
         hud.note:SetText(custom or s.insight or "")
     end
     local count=(mode=="advanced" or mode=="momentum") and 4 or mode=="predictive" and 1 or 0
-    count=math.min(count,settings and settings.limit or 2,p and (p.safeCount or 1)-1 or 0)
+    count=math.min(count,fit,settings and settings.limit or 2,p and (p.safeCount or 1)-1 or 0)
     for i=1,4 do
         local t=hud[i]
         local k=i<=count and p and p.steps[i+1]

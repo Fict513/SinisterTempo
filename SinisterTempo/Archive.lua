@@ -1,7 +1,7 @@
 -- Studio comparisons are manual and run out of combat only. A fight supplies
 -- a single matched starting point so longer fights don't count more often.
 local _,ns=...
-local moves={strike=true,backstab=true,evis=true,slice=true}
+local moves={strike=true,backstab=true,evis=true,slice=true,riposte=true,rupture=true}
 local function first(f)
     for _,r in ipairs(f.rows) do
         if r.model then return r.model,r end
@@ -31,11 +31,15 @@ local function apply(s,origin,edit,move)
     for _,k in ipairs(fields) do
         if edit[k]~=origin[k] then
             local v,b=i[k] or default[k],origin[k] or default[k]
+            if k=="strikeCost" then
+                local full=({[0]=45,42,40})[origin.talents.efficient or 0]
+                v,b=v or full,b or full
+            end
             if not v or not b or not edit[k] then return end
             i[k]=v+edit[k]-b
         end
     end
-    for _,k in ipairs({"dagger","poison","offPoison","strategy","threshold"}) do
+    for _,k in ipairs({"dagger","poison","offPoison","strategy","threshold","finishMode"}) do
         if origin[k]~=edit[k] then i[k]=edit[k] end
     end
     for _,k in ipairs({"known","talents"}) do
@@ -50,6 +54,13 @@ local function compatible(a,b)
         if (a.talents or {})[k]~=(b.talents or {})[k] then return false end
     end
     return true
+end
+function ns.PairedSetup(s,origin)
+    return s.pair and origin.pair and compatible(origin,s) and s.main and s.speed
+end
+function ns.PairedBuild(s,origin,edit)
+    if InCombatLockdown() or not ns.PairedSetup(s,origin) then return end
+    return apply(s,origin,edit)
 end
 function ns.BatchCompare(move)
     if InCombatLockdown() or move and not moves[move] then return end

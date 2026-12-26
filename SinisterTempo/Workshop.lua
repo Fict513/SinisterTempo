@@ -4,6 +4,9 @@ local _,ns=...
 function ns.RememberPiece(p)
     local m=ns.maestro
     if not m or InCombatLockdown() or not p.id then return end
+    if (p.slot==16 or p.slot==17) and (not m.pieces or not m.pieces[p.slot] or m.pieces[p.slot][1].id~=p.id) then
+        ns.InvalidatePortfolio()
+    end
     m.pieces=m.pieces or {}
     local list=m.pieces[p.slot] or {}
     for j=#list,1,-1 do if list[j].id==p.id then table.remove(list,j) end end
@@ -15,6 +18,7 @@ end
 local horizons={level=30,dungeon=45,boss=90}
 local function scene(sample,mode)
     local i=ns.NormalizeMix(sample)
+    i.swingDelay,i.offDelay,i.riposteReady=nil,nil,nil
     i.seconds,i.pulls,i.burstFrom=horizons[mode],1,1
     i.cp,i.energy,i.pack=0,i.maximum or 100,mode=="dungeon" and 3 or 1
     if mode=="boss" then i.hp=1e8 end
@@ -87,7 +91,7 @@ function ns.ArsenalRanking(mode)
                 set[16],set[17]=main[j],off[k]
                 local a,b=main[j] and main[j].id or tonumber(x),off[k] and off[k].id or tonumber(y)
                 if a~=b or j+k==0 then
-                    local r=(j+k==0) and live or ns.OutfitResult(set)
+                    local r=(j+k==0 and not next(set)) and live or ns.OutfitResult(set)
                     if r then
                         local i=scene(r.b,mode)
                         add(o.gear,a.."/"..b,i,ns.LabRun(i),r.stats.partial)

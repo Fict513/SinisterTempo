@@ -28,7 +28,14 @@ local function valid(r)
             local x=r.bands[i]
             if type(x)=="table" and int(x.n,1,1e6) and int(x.xp,1,1e9)
                 and type(x.dt)=="number" and x.dt>=x.n and x.dt<=x.n*330 then
-                b.bands[i]={n=x.n,xp=x.xp,dt=x.dt}
+                local y={n=x.n,xp=x.xp,dt=x.dt}
+                -- Earlier saves measured total time but did not separate rests.
+                if int(x.fresh,1,x.n) and int(x.reward,1,x.xp) and type(x.timed)=="number"
+                    and x.timed>=x.fresh and x.timed<=x.dt and type(x.recovery)=="number"
+                    and x.recovery>=0 and x.recovery<=x.timed-x.fresh then
+                    y.fresh,y.reward,y.timed,y.recovery=x.fresh,x.reward,x.timed,x.recovery
+                end
+                b.bands[i]=y
             end
         end
     end
@@ -128,7 +135,7 @@ function ns.JourneyStart(p)
         if int(n,1,100) then p.mobLevel=n end
     end
 end
-function ns.JourneyPair(r,dt)
+function ns.JourneyPair(r,dt,rest)
     local a=state and state.active
     if not a or r.route~=a.name or a.level~=tonumber(r.level) or not int(r.mobLevel,1,100) then return end
     local delta=r.mobLevel-a.level
@@ -136,6 +143,11 @@ function ns.JourneyPair(r,dt)
     local b=a.bands[delta] or {n=0,xp=0,dt=0}
     b.n,b.xp,b.dt=b.n+1,b.xp+r.xp,b.dt+dt
     a.bands[delta]=b
+    if type(rest)=="number" and rest>=0 and rest<=dt-1 then
+        b.fresh,b.reward=(b.fresh or 0)+1,(b.reward or 0)+r.xp
+        b.timed,b.recovery=(b.timed or 0)+dt,(b.recovery or 0)+rest
+        if ns.RouteSplit then ns.RouteSplit(a,r,dt,rest) end
+    end
 end
 function ns.JourneyRows()
     accrue(GetTime())

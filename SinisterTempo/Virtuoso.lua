@@ -237,7 +237,13 @@ function ns.VirtuosoFight(f)
         elseif r.reason=="WAIT" then row.wait=row.wait+duration end
     end
     ns.MaestroFight(f)
-    push(v.fights,row,50)
+    if f.verdict then
+        row.verdict=f.verdict
+        for _,r in ipairs(row.rows) do
+            if r.segment~=f.verdict.segment then row.verdict=nil break end
+        end
+    end
+    push(v.fights,row,100)
     v.index,v.pair=1,1
 end
 function ns.VirtuosoEvent(event)

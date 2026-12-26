@@ -62,12 +62,12 @@ local function copy(x)
 end
 local x=old.rows[1]
 local list={}
-for i=1,2060 do list[i]=copy(x) list[i].meta="hidden" list[i].seconds=i/20+1 end
+for i=1,4108 do list[i]=copy(x) list[i].meta="hidden" list[i].seconds=i/40+1 end
 ns.db.playbook.rows=list
 ns.InitPlaybook()
-check(2048)
+check(4096)
 list=ns.db.playbook.rows
-assert(list[1].seconds==1.65 and list[2048].seconds==104 and list[1].meta==nil)
+assert(list[1].seconds==1.325 and list[4096].seconds==103.7 and list[1].meta==nil)
 for _,row in ipairs(list) do
     for k,v in pairs(row) do
         assert(type(v)~="table" and k~="guid" and k~="name" and k~="hp" and k~="history")
@@ -91,7 +91,7 @@ list[15].opener=false
 list[16].enemy="500/26/unknown"
 list[17]=false
 ns.InitPlaybook()
-check(2031)
+check(4079)
 w.clock=w.clock+22*86400
 check(0)
 ns.InitPlaybook()

@@ -149,6 +149,12 @@ function ns.ApexKill(p,now)
     local a=state
     if not a or not p.full or not p.key or p.mixed or not ns.db.enabled then return end
     local dt=now-p.time
+    if a.active then
+        a.active.kills=(a.active.kills or 0)+1
+        if a.active.kills==1 and p.due and p.due>p.time and dt>0 and p.key:match("/field$") then
+            a.active.verdict={predicted=p.due-p.time,actual=dt,segment=a.segment or 0}
+        else a.active.verdict=nil end
+    end
     -- At most 48 enemy groups. Weight only the three already tested
     -- horizons and keep a 1:2:1 prior to avoid overfitting short streaks.
     if p.due and p.due>p.time then
@@ -352,6 +358,7 @@ function ns.ApexEvent(event,arg)
             if #a.active.rows>0 then
                 a.last=a.active
                 a.last.elapsed=GetTime()-a.active.at
+                if event=="PLAYER_DEAD" then a.last.verdict=nil end
                 if ns.VirtuosoFight then ns.VirtuosoFight(a.last) end
             end
         end
@@ -391,10 +398,14 @@ local function snapshot(s)
     for _,move in ipairs(knownKeys) do k[move]=s.known[move]~=nil end
     for _,move in ipairs({"blade","rush","cold"}) do k[move]=k[move] and s.ready[move]==true and not s.holdBurst end
     k.evasion=s.defense=="evasion"
+    k.rupture=s.known.rupture~=nil and b.rankTrusted and b.rankTrusted.rupture==true and not s.bleedBlocked or false
+    k.riposte=s.known.riposte~=nil and s.ready.riposte==true and s.usable.riposte==true
     local off=stats and stats.offLow and stats.offHigh and m.offSpeed and (stats.offLow+stats.offHigh)*.5
     local a=state
     local fresh=a.untilTime and a.untilTime>=GetTime()
-    return {level=b.level,enemy=ns.CurrentPull() and ns.CurrentPull().key,pair=b.weaponID and (b.weaponID.."/"..(b.offhandID or 0)),hasDagger=b.hasDagger,hp=s.targetHP,playerHP=a.raw,incoming=fresh and a.dps or nil,main=m.mainSwing,speed=m.speed,off=off,
+    return {ruptureID=k.rupture and s.known.rupture or nil,riposteReady=k.riposte,bleedBlocked=s.bleedBlocked,
+        swingDelay=s.swingDelay,offDelay=s.offDelay,reaction=ns.ResponseBudget(s.snapshotBuilder or "strike"),
+        level=b.level,enemy=ns.CurrentPull() and ns.CurrentPull().key,pair=b.weaponID and (b.weaponID.."/"..(b.offhandID or 0)),hasDagger=b.hasDagger,hp=s.targetHP,playerHP=a.raw,incoming=fresh and a.dps or nil,main=m.mainSwing,speed=m.speed,off=off,
         offSpeed=m.offSpeed,dagger=s.hasDagger==true and s.config.dagger==true,known=k,
         strike=m.strike,backstab=m.backstab,evis=m.evis,crit=m.crit,bonus=ns.BonusRate(s.known[ns.Builder(s)]),
         strikeCost=m.strikeCost,backstabCost=m.backstabCost,evisCost=m.evisCost,sliceCost=s.cost and s.cost.slice,

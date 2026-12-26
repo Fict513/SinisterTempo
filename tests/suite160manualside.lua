@@ -1,0 +1,6 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+local side,n=ns.FitQueue(1024,420,72,1,{},"right")
+assert(side==1 and n==0)
+side,n=ns.FitQueue(1024,420,72,1,{},"left")
+assert(n==4 and side==-1)
+w.clean() print("Cadence manualside passed.")

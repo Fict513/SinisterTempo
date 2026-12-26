@@ -1,5 +1,32 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 16.0.0 · Cadence
+
+[Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v16.0.0/SinisterTempo-16.0.0-WoW-Forever.zip) · [Guide](https://github.com/Fict513/SinisterTempo/blob/v16.0.0/README.md) · [Encounter sources](https://github.com/Fict513/SinisterTempo/blob/v16.0.0/ENCOUNTERS.md)
+
+**Prerelease for Combat Rogue PvE** · Forever interface 16001. Extract the ZIP into `_forever_\Interface\AddOns` with WoW closed. Confirm 16.0.0 with `/stempo check`. Open `/stempo cadence` between fights. Choose Shadow to compare without changing your first icon. Cadence shares the previous Crescendo permission. Every ability, target, equipment change and talent choice stays manual.
+
+- **15.1 · Stability** — Recheck both weapon clocks after target avoidance, key swing comparisons by combo points, count rest once and suppress rapidly reversing follow-ups.
+- **15.2 · Memory IV** — Retain up to 4,096 qualifying pulls. Compare current prices, weapon speed, burst readiness and fight stage. Report expired or rejected evidence.
+- **15.3 · Precision IV** — Combine both swing phases, Energy ticks and response time. Support optional hit outcome assumptions in trials.
+- **15.4 · Execution IV** — Compare Eviscerate, Slice and Dice and supported Rupture plans with optional Riposte and independent cooldown combinations in Studio.
+- **15.5 · Arsenal IV** — Search weapon pairs, worksheet stats, both coatings and one supported next talent rank together. Replay finalists on matched fights.
+- **15.6 · Pathfinder IV** — Compare route pace, questing and grinding rates, recovery costs, slower level bands and a range of times to level.
+- **15.7 · Commander IV** — Cover 350 creature IDs. Combine interrupt timing, backup, threat, defense and cleave guidance.
+- **15.8 · Combat Studio IV** — Keep 100 fights per session, audit kill-time errors and run up to 1,000 simulated trials per build outside combat.
+- **15.9 · Evolution IV** — Add contextual HUD warnings, width-aware queues, quick display settings and eight connected Studio pages.
+- **16.0 · Cadence** — Connect four personal goals to recorded decisions and offline comparisons. Require opt-in for personal advice and completed shadow checks for eligible changes.
+
+### What to try
+
+- Open `/stempo rotations` for up to 48 plans. Use `/stempo monte 1000` for 1,000 simulated trials per build. Riposte needs a ready proc and Rupture uses base rank damage.
+- Use `/stempo optimize level` to screen setups and replay finalists on up to 12 matched fights. Treat results as estimates, especially for partial item stats and unmodeled effects.
+- Use `/stempo pace` for a named leveling route, `/stempo watch` for group timing and `/stempo cockpit` to enable contextual warnings.
+
+The ZIP and installed addon each passed 460 offline Lua 5.1 suites, including 1,507,968 priority combinations. All 332 standalone suites in the public source tree passed separately. The packaged benchmark measured 30.00 µs per update. Five isolated repeats from the installed folder had a median of 29.67 µs, above the 25 µs target. No live performance, DPS or leveling improvement has been established.
+
+**ZIP SHA-256** `D0248B1E5F335186E7EF794C15CF1DEB0442CD941DCECB9EE2CC32F0E1057716`
+
 ## Sinister Tempo 15.0.0 · Crescendo
 
 [Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v15.0.0/SinisterTempo-15.0.0-WoW-Forever.zip) · [Guide](https://github.com/Fict513/SinisterTempo/blob/v15.0.0/README.md) · [Encounter sources](https://github.com/Fict513/SinisterTempo/blob/v15.0.0/ENCOUNTERS.md)

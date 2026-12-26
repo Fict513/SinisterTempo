@@ -62,10 +62,11 @@ function ns.Trials(n,seed)
     if InCombatLockdown() then return end
     local m=ns.maestro
     local mix=m.mix or ns.NewMix()
+    ns.CancelResearch()
     m.trials=nil
-    local a,err=ns.SampleLab(mix.a,n,seed)
+    local a,err=ns.SampleLab(ns.TrialInput(mix,"a"),n,seed)
     if not a then return nil,err end
-    local b,why=ns.SampleLab(mix.b,n,seed)
+    local b,why=ns.SampleLab(ns.TrialInput(mix,"b"),n,seed)
     if not b then return nil,why end
     m.trials={a=a,b=b,delta=b.dps-a.dps,source=mix.source}
     return m.trials

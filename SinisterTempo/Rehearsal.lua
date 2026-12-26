@@ -26,7 +26,8 @@ function ns.NewMix(sample,source)
     if not sample then sample,source=ns.LabSource() end
     local i=normalize(copy(sample))
     local m={a=i,b=copy(i),origin=copy(i),source=source or "Replay",side="b",page=1}
-    ns.maestro.trials=nil
+    ns.CancelResearch()
+    ns.maestro.trials,ns.maestro.sequence,ns.maestro.portfolio=nil,nil,nil
     ns.maestro.mix=m
     return m
 end
@@ -37,7 +38,8 @@ local discount={[0]=0,3,5}
 local function cycle(x,n) return x%n+1 end
 function ns.ChangeMix(k)
     if InCombatLockdown() then return end
-    ns.maestro.trials=nil
+    ns.CancelResearch()
+    ns.maestro.trials,ns.maestro.sequence,ns.maestro.portfolio=nil,nil,nil
     local m=ns.maestro.mix or ns.NewMix()
     local i=m[m.side]
     if k=="a" or k=="b" then m.side=k

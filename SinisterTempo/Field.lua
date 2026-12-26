@@ -51,8 +51,13 @@ function ns.FieldReview()
             out.pullXP,out.pullTime=b.xp/b.n,b.dt/b.n
             local fraction=ns.ApexHealth("player")
             local cost=r.rests and r.rests>0 and a.rest/r.rests
-            if cost and fraction and fraction>=.75 and a.deaths==0 and not InCombatLockdown() then
+            if cost and fraction and fraction>=.75 and a.deaths==0 and not InCombatLockdown()
+                and b.fresh and b.fresh>=5 and b.timed>b.recovery then
+                -- A measured cycle already includes its return gap. Remove
+                -- only the rest attributed to this exact band before adding one rest.
                 out.rest=cost
+                out.pullTime=(b.timed-b.recovery)/b.fresh
+                out.pullXP=b.reward/b.fresh
                 out.immediate=out.pullXP*3600/out.pullTime
                 out.afterRest=out.pullXP*3600/(out.pullTime+cost)
             end

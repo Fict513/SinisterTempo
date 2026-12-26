@@ -65,7 +65,7 @@ function ns.MaestroRoute(r,gap,rest)
     if not level or level~=tonumber(r.level) then return end
     local row={name=r.route,key=r.key,level=level,xp=r.xp,dt=r.dt,gap=gap,rest=rest,n=1,visits=1}
     if not valid(row) then return end
-    if ns.JourneyPair then ns.JourneyPair(r,r.dt+gap) end
+    if ns.JourneyPair then ns.JourneyPair(r,r.dt+gap,rest) end
     local list=m.db.routes
     for i,a in ipairs(list) do
         if a.key==row.key and a.name==row.name and a.level==row.level then
@@ -114,11 +114,14 @@ function ns.MaestroRoutes()
     return list
 end
 function ns.MaestroEvent(event)
+    if (event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_LOGOUT" or event=="PLAYER_LEAVING_WORLD") then ns.CancelResearch() end
     if ns.EndArrange and (event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_LOGOUT" or event=="ADDON_RESTRICTION_STATE_CHANGED") then ns.EndArrange() end
     if not m then return end
     if event=="PLAYER_EQUIPMENT_CHANGED" or event=="PLAYER_LEVEL_UP" or event=="TRAIT_CONFIG_UPDATED" or event=="PLAYER_SPECIALIZATION_CHANGED" or event=="CHARACTER_POINTS_CHANGED"
         or event=="PLAYER_TALENT_UPDATE" or event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_ENTERING_WORLD" then
         if ns.ResetOutfit then ns.ResetOutfit() end
+        ns.CancelResearch()
+        m.sequence,m.portfolio=nil,nil
         m.swap,m.trials=nil,nil
         m.batch,m.combination,m.lastCast=nil,nil,nil
         m.armory,m.mix,m.scores,m.enemies,m.latest,m.selected=nil,nil,{},{},nil,nil

@@ -25,7 +25,11 @@ function ns.RaidPlan(s,now)
         local margin=max(s.kickMargin or .3,ns.ResponseBudget("kick") or 0)
         local wait=s.kickRemaining or s.kickDelay
         local ready=s.ready.kick and s.usable.kick
-        local late=s.kickCooldown or wait and not ready and wait+margin>=left or left<=margin
+        local slack=left-margin-(ready and 0 or wait or 0)
+        local missing=not ready and (s.kickCooldown or not wait or not s.low or not s.low.kick)
+        local late=missing or slack<=0
+        s.interruptWindow={left=left,margin=margin,wait=not ready and wait or 0,
+            slack=not missing and slack or nil,available=ready or false,deadline=s.castEnd-margin}
         priority=(s.castPriority=="danger" or s.castPriority=="control") and 4 or s.healing and 3 or 2
         if late and group~="Field" then
             s.askKick=true
@@ -56,6 +60,6 @@ function ns.RaidPlan(s,now)
     if ns.maestro and (priority or advice or s.mechanic) then
         ns.maestro.encounter={kind=group,name=s.boss and s.boss.name,rank=priority or 1,
             message=advice or s.mechanic or (s.healing and "Healing cast" or "Dangerous cast"),
-            at=now,backup=s.askKick,hold=s.holdBurst,protect=s.ccRisk or s.crowded,life=life}
+            at=now,window=s.interruptWindow,backup=s.askKick,hold=s.holdBurst,protect=s.ccRisk or s.crowded,life=life}
     end
 end

@@ -43,6 +43,7 @@ local function safe(s,key,reason,detail)
         or not s.valid or s.melee~=true or s.stealth~=false or not s.short or s.environment~="field"
         or s.context=="dying" or s.pace=="closing" or s.busy or s.confirmEnergy or s.actionDeadline
         or s.controlled or s.switchOnly or s.switchLeft or s.interruptible or s.askKick or s.castEnd
+        or s.groupCast or s.dangerCast or s.poolAt or s.personalHold or s.bossHeal or s.danger and s.danger~=0
         or s.poolCost or s.pooling or s.threatCost or s.threatWarning or s.escapeCost or s.defense or s.pressure
         or s.mechanic or s.ccRisk or s.crowded or s.cleaveWindow or s.extraRisk or s.riskTime
         or s.protectSlice or s.follow or s.holdBurst or s.saveForNext or s.packReserve or s.momentumWake

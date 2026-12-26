@@ -204,6 +204,7 @@ ns.VirtuosoPages(pages,tile)
 ns.MaestroPages(pages,tile)
 ns.ConcertPages(pages)
 ns.AtriumPages(pages)
+ns.DeckPages(pages)
 local function show(p)
     if not p:IsShown() or InCombatLockdown() then return end
     local w,h=UIParent:GetWidth(),UIParent:GetHeight()
@@ -211,10 +212,11 @@ local function show(p)
     ui.begin(p)
     ui.icon(p,24,12,44,"Interface\\AddOns\\SinisterTempo\\Media\\Badge.tga")
     text(p,79,15,199,"Sinister Tempo","gold",21,37)
-    button(p,"maestroHome",262,18,92,"Maestro","maestro",p.page=="maestroView")
-    button(p,"close",586,18,95,L.closeView,function() p:Hide() end)
-    button(p,"encoreHome",361,18,90,"Encore","encore",p.page=="encoreView")
-    button(p,"crescendoHome",458,18,119,"Crescendo","crescendo",p.page=="crescendoView","point")
+    button(p,"maestroHome",241,18,81,"Maestro","maestro",p.page=="maestroView")
+    button(p,"close",613,18,68,L.closeView,function() p:Hide() end)
+    button(p,"encoreHome",327,18,75,"Encore","encore",p.page=="encoreView")
+    button(p,"crescendoHome",407,18,98,"Crescendo","crescendo",p.page=="crescendoView","point")
+    button(p,"cadenceHome",510,18,98,"Cadence","cadence",p.page=="cadenceView","gold")
     for i,k in ipairs(tabs) do
         local tab=k
         button(p,k,24+(i-1)*95,68,87,L[k],function()
@@ -260,7 +262,7 @@ function ns.OpenStudio(cmd,code)
         ns.studio=p
     end
     local p=ns.studio
-    p.page=ns.AtriumViews[cmd] or ns.EncoreViews[cmd] or ns.MaestroViews[cmd] or ns.VirtuosoViews[cmd] or cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
+    p.page=ns.DeckViews[cmd] or ns.AtriumViews[cmd] or ns.EncoreViews[cmd] or ns.MaestroViews[cmd] or ns.VirtuosoViews[cmd] or cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
     p.notice,p.preview,p.draft=nil,nil,nil
     if p.page=="shareView" then p.box:SetText(cmd=="export" and ns.ExportSettings() or code or "") end
     p:Show()

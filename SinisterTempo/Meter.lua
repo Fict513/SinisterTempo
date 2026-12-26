@@ -50,6 +50,7 @@ function ns.MeterEnd(last)
     d.unanswered=d.unanswered+max(0,r.ready-r.responses)
 end
 function ns.MeterEvent(event,now)
+    ns.ClockReset(event)
     local d=ns.monitor
     if event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_DEAD"
         or event=="PLAYER_EQUIPMENT_CHANGED" then

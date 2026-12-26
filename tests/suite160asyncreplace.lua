@@ -1,0 +1,5 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.command("monte 1000") assert(m.job)
+w.command("monte 32") w.step(.1)
+assert(not m.job and m.trials.a.n==32 and m.trials.b.n==32)
+w.clean() print("Cadence asyncreplace passed.")

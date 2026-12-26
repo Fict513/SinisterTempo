@@ -11,6 +11,7 @@ local ranks = {
     backstab = {53, 2589, 2590, 2591, 8721, 11279, 11280, 11281, 25300},
     ambush   = {8676, 8724, 8725, 11267, 11268, 11269},
     garrote  = {703, 8631, 8632, 8633, 11289, 11290},
+    rupture  = {1943,8639,8640,11273,11274,11275},
     cheap    = {1833}, riposte = {14251}, blade = {13877}, rush = {13750}, cold = {14177},
     kick     = {1766,1767,1768,1769},
     evasion  = {5277},
@@ -22,6 +23,7 @@ local ranks = {
 -- The only opaque data path is the direct transfer to native bars below.
 -- Keep references to the client predicates. Each individual value is
 -- tested anew, including repeated reads during the same frame.
+local pcall,type=pcall,type
 local secret,access,tableAccess=issecretvalue,canaccessvalue,canaccesstable
 local function readable(v)
     return secret and not secret(v) and (v==nil or (access and access(v)))
@@ -326,7 +328,7 @@ local function energyCost(id)
     if not costs then return end
     -- The root check confirmed all three predicates are available. Test
     -- each child separately before using it, including the aura flags.
-    local hidden,allowed=secret,access
+    local hidden,allowed,tableAccess,type=secret,access,tableAccess,type
     for j=1,#costs do
         local row=costs[j]
         if not hidden(row) and allowed(row) and type(row)=="table" and tableAccess(row) then

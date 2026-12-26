@@ -240,6 +240,12 @@ function ns.RegisterOptions()
             function(value) if not InCombatLockdown() then ns.EncoreCommand(value and "on" or "off") end end)
         Settings.CreateCheckbox(category,opt,"Enables Playbook recording. Disabling keeps recording. Use /stempo playbook off to stop.")
     end
+    if ns.DeckCommand then
+        local opt=Settings.RegisterProxySetting(category,addonName.."_contextHUD","boolean","Cadence contextual HUD",false,
+            function() return ns.db.contextHUD end,
+            function(value) ns.DeckCommand("cockpit",value and "on" or "off") end)
+        Settings.CreateCheckbox(category,opt,"Fit the forecast to the available screen width and show contextual warnings.")
+    end
     Settings.RegisterAddOnCategory(category)
 end
 
@@ -292,6 +298,7 @@ local function help()
     say("Default   /stempo strategy balanced/cleave/finish")
     say("Overrides   /stempo strategy boss/pack/level balanced/cleave/finish/inherit")
     say("Leveling   /stempo leveling auto/direct   Cooldowns   /stempo hold burst/on/off")
+    say("Cadence   /stempo cadence   clocks   rotations   optimize   pace   watch   audit   cockpit")
     say("Crescendo   /stempo crescendo   meter   workshop   field   raidplan   scrub   monte   design   arrange")
     say("Encore   /stempo encore   evidence   calibration   itinerary   loadout   whatif   batch   stage   commander")
     say("Maestro   /stempo maestro   playbook   validation   pathfinder   armory   rehearsal   composer   editor")
@@ -339,6 +346,9 @@ local function slash(input)
     local key, value
     if (cmd=="panel" or cmd=="ui") and ns.OpenPanel then
         if not blocked(cmd) then ns.OpenPanel(arg~="" and arg or nil) end
+        return
+    elseif ns.DeckViews and ns.DeckViews[cmd] then
+        if not blocked(cmd) then ns.DeckCommand(cmd,arg) end
         return
     elseif cmd=="crescendo" then
         if not blocked(cmd) then
@@ -687,6 +697,7 @@ function ns.InitSettings()
     end
     db.kickHeals=nil
     db.fieldHUD=db.fieldHUD==true
+    db.contextHUD=db.contextHUD==true
     db.supplyAlerts=db.supplyAlerts==true
     if not validNumber(db.foodID,1,9999999) or db.foodID%1~=0 then db.foodID=nil end
     db.held,db.burstOnly=nil,nil

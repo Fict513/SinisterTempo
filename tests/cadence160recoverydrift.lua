@@ -1,0 +1,11 @@
+local make=dofile("tests/cadence160client.lua")
+local w=make("survivor")
+w.seed(function(x,i,fast)
+    if i>40 and fast then x.gap=7 end
+end,48)
+local s=w.mid()
+local t=w.report()
+assert(t.metric=="health loss" and t.drift==1 and t.why:find("Recent recovery"))
+assert(not s.crescendoObservation.shadow and t.confidence=="Unclear")
+w.finish()
+print("Recent recovery deterioration vetoes an older health advantage despite reassuring full-window medians.")

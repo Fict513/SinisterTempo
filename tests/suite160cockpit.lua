@@ -1,0 +1,6 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.command("cockpit") w.clickKey("cockpitToggle")
+assert(ns.db.contextHUD) w.clickKey("cockpitadvanced")
+assert(ns.db.layoutMode=="advanced")
+w.command("cockpit off") assert(not ns.db.contextHUD)
+w.clean() print("Cadence cockpit passed.")

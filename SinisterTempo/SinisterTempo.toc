@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Sinister Tempo
 ## IconTexture: Interface\AddOns\SinisterTempo\Media\Badge.tga
-## Notes: Crescendo. Every strike on time. PvE Rogue rotation advisor for WoW Forever. Use /stempo panel.
-## Version: 15.0.0
+## Notes: Cadence. Every strike on time. PvE Rogue rotation advisor for WoW Forever. Use /stempo panel.
+## Version: 16.0.0
 ## SavedVariablesPerCharacter: SinisterTempoDB
 
 Locale.lua
@@ -49,6 +49,7 @@ Trials.lua
 Playbook.lua
 Encore.lua
 Crescendo.lua
+Cadence.lua
 Virtuoso.lua
 Arsenal.lua
 Console.lua
@@ -68,7 +69,12 @@ Field.lua
 Workshop.lua
 Replay.lua
 Layout.lua
+Section.lua
+Expedition.lua
+Sequencer.lua
+Portfolio.lua
 Atrium.lua
+Deck.lua
 Studio.lua
 Panel.lua
 Quick.lua

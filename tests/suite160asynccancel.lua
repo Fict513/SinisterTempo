@@ -1,0 +1,5 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.command("monte 1000") assert(m.job)
+w.combat=true w.event("PLAYER_REGEN_DISABLED") w.step(.02)
+assert(not m.job and not m.trials)
+w.clean() print("Cadence asynccancel passed.")

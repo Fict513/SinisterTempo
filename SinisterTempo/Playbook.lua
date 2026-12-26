@@ -2,11 +2,11 @@
 -- comparisons supply a second line only. Encore is a separate opt-in.
 local _,ns=...
 local fmt,abs,min,max,floor,ceil=string.format,math.abs,math.min,math.max,math.floor,math.ceil
-local limit,minimum,week,retention=2048,6,7*86400,21*86400
+local limit,minimum,week,retention=4096,6,7*86400,21*86400
 -- Summary reports use the whole archive. Limit in-combat comparisons to
 -- the newest examples for the exact loadout and enemy, even on a cache miss.
 local liveLimit,failureLimit=128,128
-local bySetup,watch
+local bySetup,watch,gapReason,gapSkips
 local saved,run,prior,opening,traits,rejected,lastReason,cache,lastFinish,histogram
 local moves={"strike","backstab","shank","slice","evis","cheap","ambush","garrote","blade","rush","cold","riposte","kick"}
 local actions={strike="Sinister Strike",backstab="Backstab",evis="Eviscerate",slice="Slice and Dice",
@@ -141,6 +141,10 @@ local function restore(x,now)
     local r={date=x.date,enemy=x.enemy,setup=x.setup,family=x.family,level=x.level,pack=x.pack,energy=x.energy,max=x.max,
         points=x.points,health=x.health,fresh=x.fresh,cp=x.cp,seconds=x.seconds,loss=x.loss,
         gap=x.gap,dps=x.dps,close=x.close,closeCP=x.closeCP,quick=x.quick,cooldown=x.cooldown,startCD=x.startCD}
+    -- XP is useful only with an isolated, measured field return. A
+    -- malformed optional reading must not discard a valid old kill.
+    if r.gap and r.gap>1.2 and r.pack==0 and r.enemy:match("/field$")
+        and integer(x.xp,1,1e8) then r.xp=x.xp end
     for _,k in ipairs(axes) do
         if not values[k][x[k]] then return end
         r[k]=x[k]
@@ -152,21 +156,26 @@ local function restore(x,now)
     if ns.RestoreCrescendoRow and r.family then ns.RestoreCrescendoRow(r,x) end
     return r
 end
+local function bucket(key,level,pack,family)
+    return table.concat({key,level,pack,family or "-"},".")
+end
 local function indexRow(row)
     local map=bySetup[row.setup] or {}
-    local list=map[row.enemy] or {}
-    bySetup[row.setup],map[row.enemy]=map,list
+    local key=bucket(row.enemy,row.level,row.pack,row.family)
+    local list=map[key] or {}
+    bySetup[row.setup],map[key]=map,list
     if #list==liveLimit then table.remove(list,1) end
     list[#list+1]=row
 end
 local function unindex(row)
     local map=bySetup[row.setup]
-    local list=map and map[row.enemy]
+    local key=bucket(row.enemy,row.level,row.pack,row.family)
+    local list=map and map[key]
     if not list then return end
     for i=1,#list do
         if list[i]==row then table.remove(list,i) break end
     end
-    if #list==0 then map[row.enemy]=nil end
+    if #list==0 then map[key]=nil end
     if not next(map) then bySetup[row.setup]=nil end
 end
 -- A failed attempt is a safety signal only. It must never enter kill,
@@ -182,6 +191,7 @@ function ns.InitPlaybook(reset)
     local x=ns.db.playbook
     saved,run,prior,opening,traits,cache,lastFinish=nil,nil,nil,nil,nil,nil,nil
     rejected,lastReason,histogram,bySetup,watch=0,nil,{},{},nil
+    gapReason,gapSkips=nil,0
     if ns.ResetEncore then ns.ResetEncore() end
     if not reset and type(x)=="table" and x.version==1 and type(x.enabled)=="boolean" and type(x.rows)=="table" then
         -- Version 1 rows keep their original meaning. Legacy saves have
@@ -204,7 +214,11 @@ function ns.InitPlaybook(reset)
     if ns.InitCrescendo then ns.InitCrescendo(saved,x) end
 end
 
+local function skipGap(reason)
+    gapReason,gapSkips=reason,gapSkips+1
+end
 local function reject(reason)
+    if run and run.prior then skipGap("Next pull excluded. "..reason) end
     run=nil
     rejected,lastReason=rejected+1,reason
     histogram[reason]=(histogram[reason] or 0)+1
@@ -244,6 +258,7 @@ function ns.PlaybookEvent(event,arg)
     if not saved or not saved.enabled then return end
     if changes[event] then
         if event=="PLAYER_DEAD" then failure("death") end
+        if prior then skipGap("Setup, life or access changed before the next pull.") end
         watch=nil
         prior,opening,cache,lastFinish=nil,nil,nil,nil
         if event~="PLAYER_DEAD" then traits=tree() end
@@ -253,10 +268,19 @@ function ns.PlaybookEvent(event,arg)
         local previous=prior
         prior=nil
         local setup=signature(ns.RotationConfig())
-        if not setup or not clock() then return reject("Check Adaptive, weapons, talents and Leveling or Long mode.") end
-        if grouped() then return reject("Solo pulls only.") end
+        if not setup or not clock() then
+            if previous then skipGap("Setup or clock unavailable on the next pull.") end
+            return reject("Check Adaptive, weapons, talents and Leveling or Long mode.")
+        end
+        if grouped() then
+            if previous then skipGap("Next pull was grouped or ownership was unclear.") end
+            return reject("Solo pulls only.")
+        end
         local hp=ns.ApexHealth("player")
-        if not hp then return reject("Player health unavailable.") end
+        if not hp then
+            if previous then skipGap("Player health unavailable on the next pull.") end
+            return reject("Player health unavailable.")
+        end
         lastFinish=nil
         run={setup=setup,at=GetTime(),hp=hp,prior=previous,spells={}}
     elseif event=="PLAYER_REGEN_ENABLED" then
@@ -290,10 +314,24 @@ local function begin(r,p,s,now)
     opening=nil
     if extra and start%2==1 then row.style="single" end
     local prior=r.prior
-    if prior and prior.row.setup==row.setup and prior.row.family==row.family and prior.row.enemy==p.key and prior.row.level==level
-        and prior.row.pack==row.pack and numeric(p.time-prior.kill,0,30) then
-        prior.row.gap=p.time-prior.kill
-        cache=nil
+    if prior then
+        local last,seconds=prior.row,p.time-prior.kill
+        if last.setup~=row.setup or last.family~=row.family then skipGap("The next setup or weapon changed.")
+        elseif last.enemy~=p.key then skipGap("The next enemy or environment changed.")
+        elseif last.level~=level then skipGap("The enemy level changed.")
+        elseif last.pack~=row.pack then skipGap("The next pull had a different number of enemies.")
+        elseif seconds>30 then skipGap("The next pull started more than 30 seconds later.")
+        elseif seconds<0 then skipGap("The next pull overlapped the previous kill.")
+        else
+            last.gap=seconds
+            -- Apex owns the XP ambiguity window. Read its final value
+            -- only after that full window and before losing this pair.
+            local reward=prior.reward
+            if seconds>1.2 and reward and not reward.ambiguous and integer(reward.xp,1,1e8) then
+                last.xp=reward.xp
+            end
+            cache=nil
+        end
     end
     r.row,r.pull,r.prior=row,p,nil
     watch=r
@@ -427,7 +465,7 @@ local function better(a,b)
     if a.situation~=b.situation then return a.situation<b.situation end
     return a.detail<b.detail
 end
-local function analyze(setup,goal,target)
+local function analyze(setup,goal,target,enemyKey)
     local now=clock()
     local family=ns.book and ns.book.weaponType
     if cache and cache.setup==setup and cache.family==family and cache.goal==goal and cache.target==target
@@ -440,7 +478,7 @@ local function analyze(setup,goal,target)
     if target then
         rows=bySetup[setup] and bySetup[setup][target] or {}
         for _,f in ipairs(saved.failures) do
-            if f.setup==setup and f.family==family and f.enemy==target and integer(f.date,now-week,now) then
+            if f.setup==setup and f.family==family and f.enemy==enemyKey and integer(f.date,now-week,now) then
                 local risk=data.risks[f.level] or {deaths=0,failed=0,clean=0,since=0}
                 data.risks[f.level]=risk
                 local reason=f.kind=="death" and "deaths" or "failed"
@@ -484,6 +522,7 @@ local function analyze(setup,goal,target)
             end
             if r.gap then enemy.returns[#enemy.returns+1]=r.gap end
             if recent and r.gap then enemy.recentReturns[#enemy.recentReturns+1]=r.gap end
+            if recent and r.xp then enemy.xpSamples=(enemy.xpSamples or 0)+1 end
             for _,axis in ipairs(axes) do
                 local arm=r[axis]
                 if arm~="none" and (axis~="style" or r.cooldown<2) then
@@ -698,7 +737,7 @@ local function openerHint(s,key)
     local hp=ns.ApexHealth("target")
     local player=ns.ApexHealth("player")
     if not level or not hp or hp<.9 or not player or not numeric(s.energy,1,1000) or ns.ExtraAttacker() then return end
-    local data=analyze(signature(s.config),ns.Goal(s),s.openerKey)
+    local data=analyze(signature(s.config),ns.Goal(s),bucket(s.openerKey,level,0,ns.book.weaponType),s.openerKey)
     for _,x in ipairs(data.rows) do
         local v=x.control
         if x.name=="opener" and x.winner==key and allowed(x,s.config) and v.enemy==s.openerKey
@@ -721,9 +760,10 @@ local function matched(r,s,reason,now)
     end
     if not r.row then
         if not begin(r,p,s,now) then return end
-        r.data=analyze(r.setup,ns.Goal(s),p.key)
+        r.data=analyze(r.setup,ns.Goal(s),bucket(p.key,r.row.level,r.row.pack,r.row.family),p.key)
         r.history=r.data.enemies[description(r.row)]
         local risk=r.data.risks[r.row.level]
+        r.recentRisk=risk
         if risk and risk.clean<(risk.deaths>0 and 6 or 3) then r.caution=risk end
     end
     if (s.cleaveWindow or s.extraRisk) and r.row.pack==0 then return reject("Extra attacker joined.") end
@@ -796,6 +836,12 @@ function ns.PlaybookDecision(s,key,reason,now)
     end
     if not matched(r,s,reason,now) then return end
     r.estimate=nil
+    -- A replacement snapshot may veto a pending hold before the swing.
+    -- In that case a kill cannot be counted as following the old advice.
+    if r.swing and (r.swing.cp~=s.cp or s.veto or s.confirmEnergy or s.actionDeadline or s.poolCost
+        or s.threatCost or s.escapeCost or s.personalHold or s.holdBurst or s.groupCast or s.dangerCast
+        or s.pressure or s.danger and s.danger~=0) then r.swing=nil end
+    if s.veto then s.crescendoObservation=nil return end
     if s.confirmEnergy or s.actionDeadline or reason=="CONFIRM" then return end
     if reason=="SAVE" and s.chain and s.lifetime and s.lifetime<=1.1 and s.usable[key] then
         r.save=r.save or now
@@ -887,6 +933,9 @@ function ns.PlaybookEnd(last)
     indexRow(row)
     if ns.CrescendoEnd then ns.CrescendoEnd(r) end
     prior={row=row,kill=r.kill,at=r.at}
+    local reward=ns.apex and ns.apex.pending
+    if row.pack==0 and row.enemy:match("/field$") and reward and reward.at==r.kill
+        and reward.key==row.enemy and reward.dt==row.seconds then prior.reward=reward end
     cache=nil
 end
 function ns.PlaybookMeter(key,at,elapsed,total)
@@ -1044,10 +1093,11 @@ end
 function ns.PlaybookSummary(expectedSetup)
     local result={enabled=saved and saved.enabled or false,kills=0,situations=0,rejected=rejected or 0,
         encore=saved and saved.enabled and saved.encore==true or false,histogram={},stored=0,builds=0,buildRows={},recent=0,capacity=limit,
-        failures=0,deaths=0,stale=0,liveLimit=liveLimit,finishers={},
+        failures=0,deaths=0,stale=0,liveLimit=liveLimit,finishers={},xpSamples=0,cycleSamples=0,
+        gapReason=gapReason or "No return gaps excluded this session.",gapSkips=gapSkips or 0,
         lastReason=lastReason,headline="Personal playbook is off.",confidence="Off",rows={},enemies={},
         detail="Opt in to compare similar solo kills.",nextStep="Use /stempo playbook on.",
-        evidence="Up to 2048 pulls for this character, retained for 21 days.",
+        evidence=fmt("Up to %d pulls for this character, retained for 21 days.",limit),
         deficit="Need six matched pulls per choice, three this week.",experiment="Start with a fresh solo pull.",
         finish=lastFinish or "Finishes need six recent casts on similar enemies."}
     local c=result.enabled and ns.RotationConfig()
@@ -1076,6 +1126,8 @@ function ns.PlaybookSummary(expectedSetup)
     result.finishers=firstSpenders(info)
     if info then
         result.evidence=fmt("%s · %d kills · median %.1fs",situation,info.count,distribution(info.times).median)
+        result.cycleSamples=#info.recentReturns
+        result.xpSamples=info.xpSamples or 0
     end
     local pick
     for i,x in ipairs(data.rows) do
@@ -1115,7 +1167,7 @@ function ns.PlaybookCommand(arg)
         end
         run,prior,opening,cache,lastFinish,watch=nil,nil,nil,nil,nil,nil
         traits=arg=="on" and tree() or nil
-        print(arg=="on" and "Playbook on. Save up to 2048 clean pulls and 128 failed attempts for 21 days on this character." or "Playbook off. Saved pulls retained.")
+        print(arg=="on" and fmt("Playbook on. Save up to %d clean pulls and %d failed attempts for 21 days on this character.",limit,failureLimit) or "Playbook off. Saved pulls retained.")
     elseif arg~="" and arg~="status" and arg~="list" then
         print("/stempo playbook on, off, status, list or reset")
         print("Use Adaptive and Leveling or Long mode. Pull fresh solo NPCs under the same conditions.")
@@ -1128,6 +1180,7 @@ function ns.PlaybookCommand(arg)
     print(v.detail)
     print(v.evidence)
     print(v.storage)
+    if v.enabled then print(fmt("%d recent returns · %d with XP · %d gaps excluded. %s",v.cycleSamples,v.xpSamples,v.gapSkips,v.gapReason)) end
     if v.enabled then print(fmt("%d older than one week · %d failed attempts including %d deaths on this setup.",v.stale,v.failures,v.deaths)) end
     if v.metrics then print(v.metrics) end
     if v.lastReason then print("Last skip   "..v.lastReason) end

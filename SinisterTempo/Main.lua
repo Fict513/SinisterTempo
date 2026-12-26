@@ -450,6 +450,7 @@ local function update()
     if s.model or s.targetHP or s.holdBurst then ns.MomentumContext(s,decidedAt) end
     if s.swingDelay then ns.PulseSwing(s) end
     if s.swingDelay or s.offDelay then ns.JointClock(s) end
+    if s.model then ns.PrecisionWindow(s,decidedAt) end
     if not s.short and s.known.slice and not s.model then s.memoPlan,s.planThreshold=true,ns.FinishAt(s) end
     local key, reason, detail = ns.Choose(s)
     if s.model then key,reason,detail=ns.RefineChoice(s,key,reason,detail) end
@@ -527,6 +528,7 @@ local function update()
             s.previousRegen,s.waitBuffer,s.routeRegen=nil,nil,nil
         end
     end
+    ns.ReadDecision(s,key,reason,detail,decidedAt)
     schedule(s, key, reason, detail)
     s.memoPlan,s.planThreshold=nil,nil
     lastKey, lastReason, lastDetail = key, reason, detail
@@ -538,7 +540,6 @@ local function update()
         end
     end
     if s.encounterPlan or s.swingDelay then ns.MomentumResult(s) end
-    ns.ReadDecision(s,key,reason,detail,decidedAt)
     ns.ApexDecision(s,key,reason,decidedAt)
     if s.groupCast or s.threatWarning or s.mechanic or s.extraRisk then ns.CommanderCue(s,decidedAt) end
     ns.ScoreDecision(s,key,reason,decidedAt)
@@ -1184,7 +1185,10 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     end
     if event=="UNIT_COMBAT" then
         ns.NoteImmune(arg,second)
-        if ns.db.enabled and ns.db.adaptive and displayed and displayed.model and ns.MissedAttack(arg,second) then queue() end
+        if ns.db.enabled and ns.db.adaptive and displayed and displayed.model and ns.MissedAttack(arg,second) then
+            ns.Disruption(second,GetTime())
+            queue()
+        end
         return
     end
     if event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_DEAD"

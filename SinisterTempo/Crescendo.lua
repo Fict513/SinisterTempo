@@ -2,13 +2,12 @@
 -- casts. An unobserved alternative has zero samples, even if it would
 -- have won a forecast. Shadow mode leaves the normal icon unchanged.
 local _,ns=...
-local fmt,abs,min,max,floor,ceil=string.format,math.abs,math.min,math.max,math.floor,math.ceil
+local fmt,min,max,floor,ceil=string.format,math.min,math.max,math.floor,math.ceil
 local objectives={velocity="Velocity",assassin="Assassin",survivor="Survivor",adaptive="Adaptive"}
 local weapons={[7]="Sword",[4]="Mace",[13]="Fist weapon",[15]="Dagger"}
 local arm={strike=1,backstab=2,evis=3,slice=4,save=5}
 local keys={"strike","backstab","evis","slice","save"}
 local labels={"Strike","Backstab","Eviscerate","Slice and Dice","Save Energy"}
-local metrics={"cycle time","personal DPS","health loss","health loss","cycle time","kill time"}
 local needed,checks=12,3
 local stats,previous,blocked
 local function reset()
@@ -63,12 +62,14 @@ local function restore(r,x,slot,cp)
     if not integer(v,1,33*15*10*11*2*11*101*32*10000-1) then return end
     local key,metric,base,actual,prediction=decode(v)
     local mask=key%32
-    if not metrics[metric] or not keys[base] or not keys[actual] or not offered(mask,base)
+    if not ns.CadenceMetrics[metric] or not keys[base] or not keys[actual] or not offered(mask,base)
         or not offered(mask,actual) or prediction>0 and (not keys[prediction] or not offered(mask,prediction)
         or prediction==base) or offered(mask,2) and r.family~=15
         or (slot=="swingChoice")~=offered(mask,5) or floor(key/32)%101>floor(r.max/10+.5)
         or cp==5 and (offered(mask,1) or offered(mask,2))
         or cp==0 and (offered(mask,3) or offered(mask,4)) then return end
+    local column="context"..slot
+    if ns.CadenceValidContext(x[column]) then r[column]=x[column] end
     r[slot]=v
 end
 function ns.RestoreCrescendoRow(r,x)
@@ -83,6 +84,7 @@ function ns.RestoreCrescendoRow(r,x)
 end
 local function record(r,o,id)
     if not o or not id or not offered(o.mask,id) or r.row[o.slot] then return end
+    r.row["context"..o.slot]=o.context
     r.row[o.slot]=o.band*10000+o.metric*1000+o.base*100+id*10+(o.shadow or 0)
     if o.slot=="swingChoice" then r.row.swingCP=o.cp end
     if o.result and (not r.best or o.result.n>=r.best.n) then r.best=o.result end
@@ -93,6 +95,7 @@ function ns.CrescendoEnd(r)
     local x=r.best
     if x then
         stats.confidence,stats.evidence,stats.experiment,stats.checks=x.confidence,x.evidence,x.experiment,x.seen
+        stats.metric,stats.route=x.metric,x.route
         stats.why=x.message
     end
 end
@@ -105,93 +108,11 @@ function ns.CrescendoKill(r,now)
     local o=r.swing
     if o and number(now-o.at,max(.08,o.delay-.12),o.delay+.22) then record(r,o,arm.save) end
 end
-local function measure(s,hp)
-    local obj=objective()
-    if obj=="Velocity" then return 1 end
-    if obj=="Assassin" then return 2 end
-    if obj=="Survivor" then return 3 end
-    if hp<=.65 or s.config.goal=="safe" then return 4 end
-    if s.chain then return 5 end
-    return 6
-end
-local function value(row,metric)
-    if metric==1 or metric==5 then return row.gap and row.seconds+row.gap end
-    if metric==2 then return row.dps end
-    if metric==3 or metric==4 then return row.loss end
-    return row.seconds
-end
-local function median(t)
-    table.sort(t)
-    local n=#t
-    return (t[floor((n+1)/2)]+t[ceil((n+1)/2)])/2
-end
-local function recent(t)
-    local n=#t
-    return median({t[n-3],t[n-2],t[n-1],t[n]})
-end
-local function compare(r,o,id)
-    local a,b,lossA,lossB,gapA,gapB={},{},{},{},{},{}
-    local previous,switches,seen=nil,0,0
-    local metric=o.metric
-    for _,row in ipairs(r.peers) do
-        local v=row[o.slot]
-        if v and (o.slot~="swingChoice" or row.swingCP==o.cp) then
-            local key,measureId,base,actual,shadow=decode(v)
-            local n=value(row,metric)
-            if key==o.band and n and (actual==o.base or actual==id) then
-                local side=actual==o.base
-                local t,loss,gap=side and a or b,side and lossA or lossB,side and gapA or gapB
-                t[#t+1],loss[#loss+1]=n,row.loss
-                if row.gap then gap[#gap+1]=row.gap end
-                if previous and previous~=actual then switches=switches+1 end
-                previous=actual
-                if measureId==metric and base==o.base and shadow==id then seen=seen+1 end
-            end
-        end
-    end
-    local x={id=id,n=min(#a,#b),seen=seen,confidence="Learning",lead=0}
-    x.evidence=fmt("%s %d / %s %d · %s · %d CP",labels[o.base],#a,labels[id],#b,metrics[metric],o.cp)
-    x.experiment=fmt("Need %d more %s and %d more %s on matched pulls.",max(0,needed-#a),labels[o.base],max(0,needed-#b),labels[id])
-    if x.n<needed then
-        if metric==2 then x.why="Need matched readings from your personal damage meter."
-        elseif metric==1 or metric==5 then x.why="Cycle time requires a similar next pull within 30 seconds."
-        else x.why="Need 12 recent pulls per action under the same conditions." end
-        return x
-    end
-    x.confidence="Unclear"
-    x.experiment="Alternate comparable choices on the same enemy when safe."
-    if switches<2 then x.why="Need two switches to limit order bias." return x end
-    local lastA,lastB=recent(a),recent(b)
-    local left,right=median(a),median(b)
-    local sign=metric==2 and 1 or -1
-    local gain=(right-left)*sign
-    x.lead=gain/max(1,abs(left),abs(right))
-    local health=metric==3 or metric==4
-    local unit=health and " pct points" or metric==2 and " DPS" or "s"
-    x.evidence=x.evidence..fmt(" · %.1f vs %.1f%s",left,right,unit)
-    local low,high=a,b
-    if left>right then low,high=b,a end
-    if (lastB-lastA)*sign*gain<=0 and gain~=0 then
-        x.stale,x.why=true,"Recent results no longer agree with the earlier lead."
-    elseif low[ceil(#low*.75)]>=high[ceil(#high*.25)] or abs(x.lead)<.08
-        or abs(gain)<(health and 5 or metric==2 and 0 or .35) then
-        x.why="Small lead or overlapping middle ranges."
-    elseif gain<0 then x.why="Matched results support the normal choice."
-    elseif median(lossB)>median(lossA)+4 or lossB[ceil(#lossB*.75)]>lossA[ceil(#lossA*.75)]+5 then
-        x.why="The alternative costs too much health."
-    elseif health and min(#gapA,#gapB)>=6 and median(gapB)>median(gapA)+1 then
-        x.why="The alternative needs longer recovery between pulls."
-    else
-        x.strong,x.confidence=true,"Strong"
-        x.experiment=seen<checks and "Complete three shadow checks before changing an icon."
-            or "Keep checking these results on comparable pulls."
-    end
-    return x
-end
 -- Each peer scan is bounded by the live window. A repeated update at
 -- identical CP and bands uses the prior evidence but rechecks legality.
 local function evidence(r,o)
-    local index=o.slot.."."..o.band.."."..o.metric.."."..o.base
+    -- swingChoice is shared by every CP. Its slot name alone is insufficient.
+    local index=table.concat({o.slot,o.cp,o.band,o.context,o.metric,o.base},".")
     local cache=r.comparisons or {}
     r.comparisons=cache
     if cache[index] then return cache[index] end
@@ -200,7 +121,7 @@ local function evidence(r,o)
     local best
     for i=1,#keys do
         if i~=o.base and offered(o.mask,i) then
-            local x=compare(r,o,i)
+            local x=ns.CadenceCompare(r,o,i,decode,labels,needed,checks)
             if not best or x.strong and not best.strong or x.strong==best.strong and
                 (x.n>best.n or x.n==best.n and x.lead>best.lead) then best=x end
         end
@@ -222,6 +143,7 @@ local function safe(s,key,reason,detail,now)
         or c.fight=="short" or c.held or s.environment~="field" or not m or (m.budget and m.budget>0)
         or not s.valid or s.stealth~=false or s.melee~=true or s.busy or s.confirmEnergy or s.actionDeadline
         or s.controlled or s.switchOnly or s.switchLeft or s.interruptible or s.askKick or s.castEnd
+        or s.groupCast or s.dangerCast or s.poolAt or s.personalHold or s.bossHeal
         or s.pooling or s.poolCost or s.threatCost or s.escapeCost or s.threatWarning or s.defense or s.pressure
         or s.danger and s.danger~=0 or s.mechanic or s.ccRisk or s.crowded or s.cleaveWindow or s.extraRisk
         or s.riskTime or s.tickUncertain or s.networkDelay and not number(s.networkDelay,0,.45)
@@ -257,7 +179,9 @@ local function swing(s,r,key,metric)
 end
 local function observe(s,r,key,reason,now,hp)
     local c,m=s.config,s.model
-    local metric=measure(s,hp)
+    local metric,route=ns.CadenceMeasure(s,r,objective(),hp)
+    local context=ns.CadenceContext(s,r,now)
+    if not context then return end
     local base=arm[key]
     if not ns.PersonalReady(s,key) then return end
     local slot=(r.row.cp>0 and "again" or "choice")..s.cp
@@ -285,7 +209,7 @@ local function observe(s,r,key,reason,now,hp)
         if mask==2^(base-1) then return end
     end
     if r.row[slot] then return end
-    local o={slot=slot,band=band(s,r,mask,hp),metric=metric,base=base,cp=s.cp,mask=mask,at=now}
+    local o={slot=slot,context=context,route=route,band=band(s,r,mask,hp),metric=metric,base=base,cp=s.cp,mask=mask,at=now}
     if report then
         o.delay,o.report=s.swingDelay,report
         r.swing=o
@@ -368,7 +292,8 @@ local function choose(s,key,reason,detail,now,active)
     if not o then return nil,"No eligible alternative. Respect locks, current buffs and costs." end
     local x=evidence(r,o)
     if not x then return nil,"Comparison budget reached. Keep the normal choice." end
-    o.result=x
+    o.result,o.metric=x,x.metric
+    stats.metric,stats.route=x.metric,x.route
     stats.setup,stats.family=r.setup,r.row.family
     stats.confidence,stats.evidence,stats.experiment,stats.checks=x.confidence,x.evidence,x.experiment,x.seen
     if not x.strong then return nil,x.why end
@@ -424,7 +349,7 @@ function ns.CrescendoSummary()
     local expired=(mismatch or t.recent==0 and t.stale>0) and active~="off"
     if expired then guidance=mismatch and "Setup changed. Compare fresh observations on this build."
         or "Recent evidence expired. Keep the normal rotation." end
-    return {enabled=active=="live",learning=t.enabled,mode=active,objective=obj,weapon=weapon,
+    local summary={enabled=active=="live",learning=t.enabled,mode=active,objective=obj,weapon=weapon,
         headline=headline.." · "..obj,detail=fmt("%s · %d recent kills · %d failed pulls · %d deaths",weapon,t.recent,t.failures,t.deaths),
         why=guidance,last=stats.last or "No live changes this session.",
         evidence=expired and "Previous comparisons no longer apply." or stats.evidence or "Need 12 matched pulls per action within seven days.",
@@ -432,13 +357,18 @@ function ns.CrescendoSummary()
         checks=expired and 0 or stats.checks,changes=stats.changes,comparisons=stats.comparisons,failures=t.failures,
         deaths=t.deaths,stale=t.stale,drift=stats.stale,scanned=stats.scanned,finishers=t.finishers,
         experiment=not expired and stats.experiment or "Vary one choice at the same CP when safe. Keep other conditions alike.",
-        storage=t.storage,skips=t.skips}
+        storage=t.storage,skips=t.skips,capacity=t.capacity,liveLimit=t.liveLimit,
+        gapReason=t.gapReason,gapSkips=t.gapSkips,xpSamples=t.xpSamples,cycleSamples=t.cycleSamples}
+    local valid=not expired and active~="off"
+    return ns.CadenceDetail(summary,valid and stats.metric or nil,valid and stats.route or nil)
 end
-function ns.CrescendoCommand(arg)
+function ns.CrescendoCommand(arg,name)
     if InCombatLockdown() then return print("Wait until combat ends.") end
     arg=(arg or ""):lower():match("^%s*(.-)%s*$")
+    name=name=="cadence" and "cadence" or "crescendo"
     local obj=arg:match("^objective%s+(%a+)$") or arg
     if objectives[obj] then
+        if ns.InvalidatePortfolio and ns.maestro then ns.InvalidatePortfolio() ns.maestro.sequence=nil end
         ns.db.crescendoObjective=obj
         reset()
     elseif arg=="on" or arg=="shadow" then
@@ -450,16 +380,21 @@ function ns.CrescendoCommand(arg)
         reset()
     elseif arg=="list" then ns.PlaybookCommand("list")
     elseif arg~="" and arg~="status" then
-        print("/stempo crescendo shadow, on, off, status or list")
-        print("/stempo crescendo objective velocity, assassin, survivor or adaptive")
+        print("/stempo "..name.." shadow, on, off, status or list")
+        print("/stempo "..name.." objective velocity, assassin, survivor or adaptive")
         print("Shadow and on enable Playbook. Off keeps Playbook recording. Playbook reset clears all personal pulls.")
         return
     end
-    local t=ns.CrescendoSummary()
+    local t=name=="cadence" and ns.CadenceSummary() or ns.CrescendoSummary()
     print(t.headline.." · "..t.detail)
     print(t.storage.." · "..t.skips)
-    print(fmt("%d older than one week · %d reversed comparisons · %d live changes",t.stale,t.drift,t.changes))
+    print(fmt("%d older than one week · %d comparisons vetoed by drift · %d live changes",t.stale,t.drift,t.changes))
     print(t.confidence.." · "..t.evidence)
+    if t.learning then
+        print(fmt("%d recent cycles · %d with XP · %d gaps excluded. %s",t.cycleSamples,t.xpSamples,t.gapSkips,t.gapReason))
+        print(t.source)
+        print(t.route)
+    end
     print(t.why)
     if arg=="list" and t.learning then
         print("First spenders on recent pulls with the same opening. Times are medians for Eviscerate.")

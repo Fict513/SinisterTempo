@@ -44,8 +44,10 @@ function ns.AtriumCommand(cmd,arg)
             if not c then m.issue=why or "Select a modeled event." end
         end
     elseif cmd=="monte" then
-        local c,why=ns.Trials(arg=="" and 64 or tonumber(arg),15001)
-        if not c then m.issue=why or "Use 8–256 trials." end
+        local n=arg=="" and 64 or tonumber(arg)
+        local c,why
+        if n and n>128 then c,why=ns.StartTrials(n,15001) else ns.CancelResearch() c,why=ns.Trials(n,15001) end
+        if not c then m.issue=why or "Use 8–1000 trials." end
     end
     ns.OpenStudio(cmd)
 end
@@ -129,7 +131,7 @@ local function field(p)
 end
 local function raidplan(p)
     local a=ns.maestro.encounter
-    head(p,"Commander III","225 encounters   /   manual coordination")
+    head(p,"Commander III","350 encounters   /   manual coordination")
     card(p,24,158,657,74,a and a.kind.."   /   "..(a.name or "Recent encounter") or "Last observed warning",a and a.message or "Waiting for a relevant cast, threat or control signal.","point")
     card(p,24,241,214,65,"Backup interrupt",a and (a.backup and "Requested locally" or "No request") or "—","blue")
     card(p,246,241,214,65,"Cooldowns",a and (a.hold and "Hold burst" or "Normal") or "—")
@@ -145,7 +147,7 @@ local function scrub(p)
     local m=ns.maestro
     local f,r,s=ns.RehearsalFrame()
     if not f then
-        head(p,"Combat Studio III","0 / 50 session fights")
+        head(p,"Combat Studio III","0 / 100 session fights")
         line(p,166,"Complete a fight with a recorded decision to unlock the timeline.")
         bar(p,428,{page("composer","Composer"),page("monte","Practice trials"),page("crescendo","Home")})
         return
@@ -184,13 +186,17 @@ local function stat(p,x,a,label,tint)
 end
 local function trials(p)
     local t=ns.maestro.trials
-    head(p,"Monte Carlo",t and fmt("%d trials per build   /   seed %d",t.a.n,t.a.seed) or "Run builds from Composer")
+    local mix=ns.maestro.mix
+    local custom=mix and mix.timing
+    head(p,custom and "Trials   /   custom timing" or "Monte Carlo",t and fmt("%d trials per build   /   seed %d",t.a.n,t.a.seed) or "Run builds from Composer")
     if t then
         stat(p,24,t.a,"A   /   "..t.source,"blue")
         stat(p,357,t.b,"B   /   "..fmt("%+.1f mean DPS",t.delta),"point")
         line(p,341,"DPS percentiles describe simulated variation. Rolls cover avoidance, critical strikes, bonus points and coatings. The model cannot predict a real pull.","muted",57)
+    elseif ns.maestro.job and ns.maestro.job.kind=="trials" then line(p,172,"Simulating both builds. Combat cancels the comparison.","gold")
+    elseif custom then line(p,172,fmt("Custom model   /   %.0f%% avoidance   /   %.0f ms response   /   choose a trial count.",custom.avoid*100,custom.reaction*1000),"gold")
     else line(p,172,ns.maestro.issue or "Select a trial count to update the results.","gold") end
-    bar(p,428,{{"trial32","32 trials","monte 32"},{"trial128","128 trials","monte 128"},{"trial256","256 trials","monte 256"},page("composer","Composer"),page("batch","Match")})
+    bar(p,428,{{"trial32","32 trials","monte 32"},{"trial128","128 trials","monte 128"},{"trial1000","1,000 trials","monte 1000"},page("composer","Composer"),page("batch","Match")})
 end
 local function design(p)
     local d,v=ns.db,ns.db.stage

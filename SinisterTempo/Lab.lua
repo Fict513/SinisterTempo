@@ -4,10 +4,20 @@
 local _,ns=...
 local min,max,abs=math.min,math.max,math.abs
 local eps=1e-8
+-- Published base totals, by verified Forever rank. See ENCOUNTERS-16.
+-- Deliberately omit unknown AP scaling and reactive proc frequency.
+local bleeds={
+    [1943]={30,44,61,81,104},
+    [8639]={40,61,86,115,148},
+    [8640]={63,93,128,169,216},
+    [11273]={90,130,177,231,292},
+    [11274]={124,179,244,319,404},
+    [11275]={186,261,346,443,551},
+}
 local strategies={"balanced","aggressive","survival"}
 local modes={balanced=true,aggressive=true,survival=true}
 local poisons={none=true,instant=true,deadly=true}
-local abilities={"strike","backstab","evis","slice","blade","rush","cold","evasion"}
+local abilities={"strike","backstab","evis","slice","blade","rush","cold","evasion","rupture","riposte"}
 local cdLength={blade=120,rush=300,cold=180,evasion=300}
 local discounts={[0]=0,3,5}
 -- At most 300 seconds, two .1s weapons at up to 1.56x haste and a
@@ -77,6 +87,13 @@ local function prepare(i,base)
     stat("crit",.10,0,1)
     stat("avoid",.08,0,1)
     stat("bonus",0,0,1)
+    stat("dodge",0,0,1)
+    stat("parry",0,0,1)
+    c.split=i.dodge~=nil or i.parry~=nil or (base and base.split)
+    if c.dodge+c.parry>c.avoid+eps then return nil,"Invalid avoidance components" end
+    scenario("reaction",0,0,2)
+    if context.swingDelay then scenario("swingDelay",nil,0,20) end
+    if context.offDelay and c.offSpeed then scenario("offDelay",nil,0,20) end
     stat("poisonHit",.25*c.main,0,1e7)
     c.poison=fallback(i.poison,base and base.poison or "none")
     c.offPoison=fallback(i.offPoison,base and i.poison==nil and base.offPoison or c.poison)
@@ -105,6 +122,17 @@ local function prepare(i,base)
     end
     c.builder=c.dagger and c.known.backstab and "backstab" or "strike"
     if not c.known[c.builder] or not c.known.evis then return nil,"Missing builder or Eviscerate" end
+    c.ruptureID=fallback(i.ruptureID,base and base.ruptureID)
+    c.bleedBlocked=context.bleedBlocked==true
+    c.riposteReady=context.riposteReady==true
+    c.known.rupture=c.known.rupture and not c.bleedBlocked and bleeds[c.ruptureID]~=nil
+    c.known.riposte=c.known.riposte and c.riposteReady
+    c.finishMode=fallback(i.finishMode,base and base.finishMode or "standard")
+    if c.finishMode~="standard" and c.finishMode~="direct" and c.finishMode~="bleed" and c.finishMode~="upkeep" then return nil,"Invalid finish mode" end
+    if c.finishMode=="bleed" and not c.known.rupture then return nil,"No supported Rupture" end
+    if c.finishMode=="upkeep" and not c.known.slice then return nil,"No supported Slice" end
+    stat("ruptureCost",25,.01,1000)
+    stat("riposteCost",10,.01,1000)
     local discount=discounts[c.talents.efficient]
     local rawCost=base and base.strikeCost+discounts[base.talents.efficient] or 45
     c.strikeCost=field("strikeCost",fallback(i.strikeCost,rawCost-discount),.01,1000)
@@ -112,7 +140,7 @@ local function prepare(i,base)
     stat("evisCost",35,.01,1000)
     stat("sliceCost",25,.01,1000)
     stat("bladeCost",25,0,1000)
-    for _,k in ipairs({"strike","backstab","evis","slice","blade"}) do
+    for _,k in ipairs({"strike","backstab","evis","slice","blade","rupture","riposte"}) do
         if c.known[k] and (k~="backstab" or c.dagger) and c[k.."Cost"]>c.maximum then
             return nil,"Maximum Energy too low for "..k
         end
@@ -147,7 +175,18 @@ local function replay(c,strategy,forced,a,b,roll)
         bonusPoints=0,kills=0,taken=0,clear=0,risk=0,weight=1}
     local now,lock,resume,tick=0,0,0,c.tickDelay
     local energy,cp=c.energy,c.cp
-    local mainLeft,offLeft=c.speed,c.offSpeed
+    local mainLeft,offLeft=c.swingDelay or c.speed,c.offDelay or c.offSpeed
+    local ticks,bleedAt,bleedHit=0,0,0
+    r.bleed,r.ripostes,r.dodges,r.parries,r.misses,r.unsplit=0,0,0,0,0,0
+    local function avoided()
+        local x=roll()
+        if x>=c.avoid then return false end
+        if not c.split then r.unsplit=r.unsplit+1
+        elseif x<c.dodge then r.dodges=r.dodges+1
+        elseif x<c.dodge+c.parry then r.parries=r.parries+1
+        else r.misses=r.misses+1 end
+        return true
+    end
     local slice,blade,rush,cold,evasion=0,0,0,0,0
     local charges,dotAt,dotEnd=0,0,0
     local cd={}
@@ -173,21 +212,26 @@ local function replay(c,strategy,forced,a,b,roll)
         if active("blade") and (enemies>1 or work>nominal*(aggressive and 6 or 12))
             and energy>=c.bladeCost then return "blade" end
         if active("rush") and energy<=c.maximum*(aggressive and .65 or .4) then return "rush" end
+        if cp>0 and c.finishMode=="upkeep" and slice<=now+1 and work>nominal*8 then return "slice" end
+        if cp>=threshold and ticks==0 and c.finishMode=="bleed" and hp>nominal*(6+cp*2)
+            and c.seconds-now>=6+cp*2 then return "rupture" end
         if cp>0 and (cp>=threshold or hp<=c.evis[cp]) then
             if active("cold") and energy>=c.evisCost and hp>c.evis[cp] then return "cold" end
             return "evis"
         end
-        if c.known.slice and cp>=(aggressive and 2 or 1) and slice<=now+1
+        if c.finishMode~="direct" and c.known.slice and cp>=(aggressive and 2 or 1) and slice<=now+1
             and work>nominal*(safe and 18 or aggressive and 15 or 10) then return "slice" end
         return builder
     end
     -- Overkill never spills to another enemy. Blade copies physical hits
     -- to at most one secondary target. A coating belongs to its own hand.
-    local function damage(amount,poison)
+    local function damage(amount,poison,periodic)
         local effective=min(hp,amount)
         hp=hp-effective
         r.damage=r.damage+effective
-        if poison then
+        if periodic then
+            r.bleed=r.bleed+effective
+        elseif poison then
             r.poisonDamage=r.poisonDamage+effective
         elseif blade>now+eps and enemies>1 then
             local copy=min(second,amount)
@@ -211,7 +255,7 @@ local function replay(c,strategy,forced,a,b,roll)
     local function settle()
         if hp<=eps then
             enemies,r.kills=enemies-1,r.kills+1
-            hp,second,cp,charges=second,c.hp,0,0
+            hp,second,cp,charges,ticks=second,c.hp,0,0,0
             if enemies>0 and hp<=eps then -- Cleave killed both at once.
                 enemies,r.kills,hp=enemies-1,r.kills+1,c.hp
             end
@@ -226,12 +270,12 @@ local function replay(c,strategy,forced,a,b,roll)
         end
     end
     local function special(k)
-        local build=k~="evis"
+        local build=k=="strike" or k=="backstab"
         local bonus=build and c.bonus or 0
         trials=trials+1
         local miss,extra
         if roll then
-            miss=roll()<c.avoid
+            miss=avoided()
             extra=not miss and build and roll()<bonus
         elseif trials<=2 then
             local branch=trials==1 and a or b
@@ -252,7 +296,14 @@ local function replay(c,strategy,forced,a,b,roll)
         cold=0
         if miss then r.avoids=r.avoids+1 return end -- No assumed refund.
         if roll then crit=roll()<crit and 1 or 0 end
-        if build then
+        if k=="rupture" then
+            ticks,bleedAt=cp+3,now+2
+            bleedHit=bleeds[c.ruptureID][cp]/ticks
+            cp=0
+        elseif k=="riposte" then
+            r.ripostes=r.ripostes+1
+            damage(1.5*c.main*(1+crit))
+        elseif build then
             damage(c[k]*(1+crit*(1+.1*c.talents.lethality)))
             coat(c.poison,1)
             if extra and cp<4 then r.bonusPoints=r.bonusPoints+1 end
@@ -267,7 +318,7 @@ local function replay(c,strategy,forced,a,b,roll)
         r.actions=r.actions+1
         if r.actions<=32 then r.steps[r.actions],r.times[r.actions]=k,now end
         energy=max(0,energy-cost)
-        lock=now+((k=="rush" or k=="cold" or k=="evasion") and .1 or 1)
+        lock=now+c.reaction+((k=="rush" or k=="cold" or k=="evasion") and .1 or 1)
         if cd[k] then cd[k]=now+c.cooldownDurations[k] end
         if k=="rush" then rush=now+15
         elseif k=="blade" then blade=now+15
@@ -288,7 +339,12 @@ local function replay(c,strategy,forced,a,b,roll)
             tick=tick+c.tickPeriod
         end
         local fighting=resume<=now+eps
-        if fighting and charges>0 and dotAt<=now+eps then
+        if fighting and ticks>0 and bleedAt<=now+eps then
+            local crit=roll and (roll()<c.crit and 1 or 0) or c.crit
+            damage(bleedHit*(1+crit),false,true)
+            ticks,bleedAt=ticks-1,bleedAt+2
+            settle()
+        elseif fighting and charges>0 and dotAt<=now+eps then
             damage(charges*c.poisonHit/4,true)
             dotAt=dotAt+3
             if dotAt>dotEnd+eps then charges=0 end
@@ -296,7 +352,7 @@ local function replay(c,strategy,forced,a,b,roll)
         elseif fighting and mainLeft<=eps then
             mainLeft=c.speed
             r.swings=r.swings+1
-            if not roll or roll()>=c.avoid then
+            if not roll or not avoided() then
                 local hit=roll and 1 or landed
                 local crit=roll and (roll()<c.crit and 1 or 0) or c.crit
                 damage(c.main*hit*(1+crit))
@@ -306,7 +362,7 @@ local function replay(c,strategy,forced,a,b,roll)
         elseif fighting and offLeft and offLeft<=eps then
             offLeft=c.offSpeed
             r.swings=r.swings+1
-            if not roll or roll()>=c.avoid then
+            if not roll or not avoided() then
                 local hit=roll and 1 or landed
                 local crit=roll and (roll()<c.crit and 1 or 0) or c.crit
                 damage(c.off*hit*(1+crit))
@@ -339,6 +395,7 @@ local function replay(c,strategy,forced,a,b,roll)
             if not acted then
                 if fighting then
                     due=min(due,now+min(mainLeft,offLeft or math.huge)/haste)
+                    if ticks>0 then due=min(due,bleedAt) end
                     if charges>0 then due=min(due,dotAt) end
                     for _,t in pairs(cd) do if t>now+eps then due=min(due,t) end end
                     if pressure>0 then
@@ -374,11 +431,12 @@ local function replay(c,strategy,forced,a,b,roll)
 end
 
 local totals={"damage","seconds","taken","energy","cp","kills","clear","risk",
-    "poisonDamage","swings","avoids","bonusPoints","actions"}
+    "poisonDamage","swings","avoids","bonusPoints","actions","bleed","ripostes","misses","dodges","parries"}
 local function run(c,strategy,forced,id)
     if forced~=nil then
         if not c.known[forced] or (forced=="backstab" and not c.dagger) then return nil,"Unknown first move" end
-        if (forced=="evis" or forced=="slice") and c.cp<1 then return nil,"First move needs points" end
+        if forced=="riposte" and c.energy<c.riposteCost then return nil,"Reactive window not funded" end
+        if (forced=="evis" or forced=="slice" or forced=="rupture") and c.cp<1 then return nil,"First move needs points" end
         if (forced=="strike" or forced=="backstab") and c.cp==5 then return nil,"Points already full" end
         if (c.cooldowns[forced] or 0)>0 then return nil,"First move on cooldown" end
     end
@@ -466,9 +524,9 @@ end
 
 -- Reproducible independent trials. A local stream avoids changing any
 -- other addon's math.random state. Cap each explicit, out-of-combat job.
-function ns.SampleLab(i,n,seed)
+function ns.LabSampler(i,n,seed)
     if InCombatLockdown and InCombatLockdown() then return nil,"Combat" end
-    if not valid(n,8,256,true) or not valid(seed,1,2147483646,true) then return nil,"Invalid trials" end
+    if not valid(n,8,1000,true) or not valid(seed,1,2147483646,true) then return nil,"Invalid trials" end
     local c,err=prepare(i)
     if not c then return nil,err end
     if i.first then
@@ -480,19 +538,35 @@ function ns.SampleLab(i,n,seed)
         state=state*48271%2147483647
         return state/2147483647
     end
-    local data={n=n,seed=seed,clear=0,riskKnown=c.riskKnown,risk=0,damage=0,poison=0,seconds=0,dps=0,avoids=0}
+    local data={n=n,seed=seed,clear=0,riskKnown=c.riskKnown,risk=0,damage=0,poison=0,seconds=0,dps=0,avoids=0,misses=0,dodges=0,parries=0,unsplit=0,bleed=0}
     local sorted={}
-    for k=1,n do
-        local r,why=replay(c,c.strategy,i.first,nil,nil,roll)
-        if not r then return nil,why end
-        data.clear,data.risk=data.clear+r.clear,data.risk+r.risk
-        data.seconds,data.damage=data.seconds+r.seconds,data.damage+r.damage
-        data.poison,data.avoids=data.poison+r.poisonDamage,data.avoids+r.avoids
-        sorted[k]=r.damage/max(1,r.seconds)
-        data.dps=data.dps+sorted[k]
+    local completed,first=0,i.first
+    return function(limit)
+        if InCombatLockdown and InCombatLockdown() then return nil,"Combat" end
+        if completed==n then return data end
+        if not valid(limit,1,1000,true) then return nil,"Invalid slice" end
+        for k=completed+1,min(n,completed+limit) do
+            local r,why=replay(c,c.strategy,first,nil,nil,roll)
+            if not r then return nil,why end
+            data.clear,data.risk=data.clear+r.clear,data.risk+r.risk
+            data.seconds,data.damage=data.seconds+r.seconds,data.damage+r.damage
+            data.poison,data.avoids=data.poison+r.poisonDamage,data.avoids+r.avoids
+            sorted[k]=r.damage/max(1,r.seconds)
+            data.misses,data.parries,data.dodges=data.misses+r.misses,data.parries+r.parries,data.dodges+r.dodges
+            data.unsplit=data.unsplit+r.unsplit
+            data.bleed=data.bleed+r.bleed
+            data.dps=data.dps+sorted[k]
+            completed=k
+        end
+        if completed<n then return false,nil,completed end
+        for _,k in ipairs({"clear","risk","seconds","damage","poison","avoids","dps","misses","dodges","parries","unsplit","bleed"}) do data[k]=data[k]/n end
+        table.sort(sorted)
+        data.low,data.median,data.high=sorted[math.ceil(n*.1)],(sorted[math.floor((n+1)/2)]+sorted[math.ceil((n+1)/2)])/2,sorted[math.ceil(n*.9)]
+        return data
     end
-    for _,k in ipairs({"clear","risk","seconds","damage","poison","avoids","dps"}) do data[k]=data[k]/n end
-    table.sort(sorted)
-    data.low,data.median,data.high=sorted[math.ceil(n*.1)],(sorted[math.floor((n+1)/2)]+sorted[math.ceil((n+1)/2)])/2,sorted[math.ceil(n*.9)]
-    return data
+end
+function ns.SampleLab(i,n,seed)
+    local job,why=ns.LabSampler(i,n,seed)
+    if not job then return nil,why end
+    return job(n)
 end

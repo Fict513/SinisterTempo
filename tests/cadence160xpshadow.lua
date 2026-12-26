@@ -1,0 +1,15 @@
+local make=dofile("tests/cadence160client.lua")
+local w=make("velocity")
+w.seed(function(row) row.xp=100 end)
+w.cadence("on")
+for i=1,4 do
+    local s=w.mid()
+    assert(w.report().checks==i-1 and (s.crescendoKey=="strike")==(i==4),w.report().why)
+    assert(s.crescendoObservation.metric==7)
+    w.defeat(1752,10,5)
+    w.earn(100)
+    w.finish()
+end
+assert(w.report().changes==1 and w.report().last:find("XP/h"))
+w.quiet()
+print("Only three completed, matched and measured XP shadow predictions unlock the first Velocity change.")

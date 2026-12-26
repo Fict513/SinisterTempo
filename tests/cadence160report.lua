@@ -1,0 +1,13 @@
+local make=dofile("tests/cadence160client.lua")
+local w=make("velocity")
+w.seed(function(x) x.xp=100 end)
+w.mid()
+w.complete(1752,10,5)
+local before=#w.logs
+local t=w.cadence("list")
+local output=table.concat(w.logs," ",before+1)
+assert(output:find("24 with XP",1,true) and output:find(t.source,1,true) and output:find(t.route,1,true))
+assert(output:find("3 CP · Eviscerate",1,true) and output:find("4096"))
+assert(not output:find("Creature%-") and not output:find("contextchoice"))
+assert(type(t.gapReason)=="string" and type(t.source)=="string" and type(t.metric)=="string")
+print("The Cadence list reports measured cycles, source limits, CP evidence and capacity without private identifiers.")

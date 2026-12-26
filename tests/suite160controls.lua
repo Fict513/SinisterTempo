@@ -1,0 +1,6 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.command("cadence") w.clickKey("cadShadow")
+assert(ns.CadenceSummary().mode=="shadow") w.clickKey("cadLive")
+assert(ns.CadenceSummary().enabled) w.clickKey("cadOff")
+assert(not ns.CadenceSummary().enabled and ns.CadenceSummary().learning)
+w.clean() print("Cadence controls passed.")

@@ -1,0 +1,6 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+ns.Sequence() assert(m.sequence)
+ns.StartTrials(512,17) assert(m.job)
+ns.ChangeMix("main+") w.step(.05)
+assert(not m.job and not m.trials and not m.sequence)
+w.clean() print("Cadence asyncedit passed.")

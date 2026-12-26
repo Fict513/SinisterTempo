@@ -1,0 +1,11 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+local a={main=60,speed=2,hp=50000,off=25,offSpeed=1.5,cp=3,energy=100,crit=0,avoid=0,seconds=25,known={slice=true,rupture=true,riposte=true},ruptureID=8640,riposteReady=true}
+a.avoid=.31 a.dodge=.12 a.parry=.2 assert(not ns.LabRun(a))
+a.dodge=.11 assert(ns.LabRun(a))
+a.dodge=-.1 assert(not ns.LabRun(a))
+w.command("clocks model 5 3 2 200")
+assert(m.mix.timing.avoid==.1 and m.mix.timing.reaction==.2)
+assert(not ns.TrialTiming("model 99 1 2 0") and m.mix.timing.avoid==.1)
+assert(ns.Trials(32,5).a.unsplit==0)
+assert(ns.TrialTiming("reset") and not m.mix.timing and not m.trials)
+w.clean() print("Cadence components passed.")

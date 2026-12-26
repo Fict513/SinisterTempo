@@ -1,0 +1,15 @@
+local make=dofile("tests/cadence160client.lua")
+local w=make("velocity")
+w.seed(function(x) x.xp=111 end)
+assert(w.mid().crescendoObservation.shadow)
+local now=w.env.GetServerTime()
+w.clock=now+8*86400
+assert(not w.refresh().crescendoObservation)
+local t=w.report()
+assert(t.confidence=="Stale" and t.checks==0 and t.xpSamples==0 and t.cycleSamples==0)
+assert(t.metric=="Awaiting comparison" and not t.source:find("divided"))
+w.finish()
+w.clock=now+22*86400
+w.ns.InitPlaybook()
+assert(#w.ns.db.playbook.rows==0 and w.report().xpSamples==0)
+print("Week-old evidence and its XP explanation expire in combat. The archive clears after three weeks.")

@@ -1,0 +1,7 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.command("cockpit on") w.command("hud momentum")
+w.cp,w.energy=2,90 w.combat=true w.event("PLAYER_REGEN_DISABLED")
+w.event("UNIT_POWER_UPDATE","player","ENERGY") w.update(.2)
+w.event("PLAYER_TARGET_CHANGED")
+assert(not ns.monitor.disruption)
+w.clean() print("Cadence clockdisplays passed.")

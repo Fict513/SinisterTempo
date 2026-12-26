@@ -107,12 +107,14 @@ local function copy(t)
     return r
 end
 function ns.ResetOutfit()
+    if ns.InvalidatePortfolio then ns.InvalidatePortfolio() end
     ns.maestro.candidates,ns.maestro.outfit,ns.maestro.bonus={}, {},nil
     ns.maestro.armory,ns.maestro.pieces,ns.maestro.ranking=nil,nil,nil
 end
 function ns.OutfitEdit(arg)
     if InCombatLockdown() then return end
     local m=ns.maestro
+    if ns.InvalidatePortfolio then ns.InvalidatePortfolio() end
     if arg=="clear" then ns.ResetOutfit() return true end
     local op,slot=arg:match("^(%a+) (%d+)$")
     slot=tonumber(slot)
