@@ -856,7 +856,7 @@ end
 function ns.Render(s, key, reason, threshold)
     local book = ns.book
     if not key or not book.icons[key] then ns.Hide() return end
-    local heading = L[reason] .. " · " .. ns.ModeLabel(s.short)
+    local heading = L[reason] .. " · " .. (L[s.autoScene] or ns.ModeLabel(s.short))
     local caption = book.labels[key] or ""
     deadline=nil
     local cfg=ns.db

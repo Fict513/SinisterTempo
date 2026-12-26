@@ -577,7 +577,7 @@ function ns.SettingsChanged(key)
     if key=="enabled" then ns.JourneySelect() end
     if ns.ShowField and (ns.db.fieldHUD or ns.fieldHUD) then ns.ShowField() end
     if key=="enabled" and not ns.db.enabled then ns.ResetApex() end
-    if not key or key=="enabled" or key=="goal" or key=="threshold" or key=="dagger" or key=="adaptive" then
+    if not key or key=="autoMode" or key=="enabled" or key=="goal" or key=="threshold" or key=="dagger" or key=="adaptive" then
         ns.ResetShadow()
         if key=="enabled" then ns.MeasureXP() end
     end
@@ -585,7 +585,7 @@ function ns.SettingsChanged(key)
     ns.ResetTicks()
     ns.ResetPair()
     ns.ResetCue()
-    if not key or key=="adaptive" or key=="fight" or key=="levelDirect" or key=="enabled" or key=="preset" then
+    if not key or key=="autoMode" or key=="adaptive" or key=="fight" or key=="levelDirect" or key=="enabled" or key=="preset" then
         ns.ResetPressure()
         ns.ResetEncounter(false)
     end
@@ -1044,6 +1044,11 @@ function ns.Explain()
         .. "   Cold Blood " .. permission(cfg.cold))
 end
 
+function ns.AutoReading()
+    if queued or refreshBook or ns.practice or ns.replayStep or not displayed or not displayed.autoScene then return end
+    return L[displayed.autoScene].."   "..L["strategy_"..displayed.config.strategy]
+end
+
 function ns.Status()
     local version, build, _, interface = GetBuildInfo()
     local release = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
@@ -1051,12 +1056,13 @@ function ns.Status()
     if ns.replayStep then return replayReport("status") end
     if ns.practice then return ns.Why() end
     local label = L[lastReason] or L.UNKNOWN
-    local cfg=ns.RotationConfig()
+    local active=ns.AutoReading()
+    local cfg=active and displayed.config or ns.RotationConfig()
     local source = lastReason == "CLIENT" and L.CLIENT or (lastReason == "GUIDE" and L.GUIDE or "Sinister Tempo")
     local spell = lastKey and ns.book and ns.book.labels[lastKey]
     local short=displayed and displayed.short
     if short==nil and ns.book then short=ns.ShortFight(cfg,ns.book) end
-    print(L.MODE .. "   " .. ns.ModeLabel(short) .. "    " .. L.SOURCE .. "   " .. source
+    print(L.MODE .. "   " .. (active and L[displayed.autoScene] or ns.ModeLabel(short)) .. "    " .. L.SOURCE .. "   " .. source
         .. "    " .. L["strategy_"..cfg.strategy] .. ns.HoldLabel(cfg)
         .. "    Kick   " .. ns.KickMode(cfg) .. "    " .. L.BURST .. "   " .. (ns.db.burst and L.ON or L.OFF)
         .. (short and ("    Finish at " .. (displayed and ns.FinishAt(displayed) or ns.db.threshold) .. " CP") or ""))
@@ -1085,7 +1091,7 @@ local bindingEvents={
     UPDATE_POSSESS_BAR=true, UPDATE_SHAPESHIFT_FORM=true, ACTIONBAR_SHOW_BOTTOMLEFT=true,
 }
 local common = {
-    "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED",
+    "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","GROUP_ROSTER_UPDATE",
     "WEAPON_ENCHANT_CHANGED","WEAPON_SLOT_CHANGED",
     "PLAYER_TARGET_CHANGED", "COMBO_TARGET_CHANGED", "UPDATE_STEALTH",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LEAVING_WORLD",
@@ -1153,6 +1159,10 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     end
     -- A power notification is only a request for a fresh snapshot. The
     -- frame already filters it to the player. No history consumes this event.
+    if event=="GROUP_ROSTER_UPDATE" then
+        if started and ns.db.enabled and ns.db.autoMode and displayed and displayed.watchCleave then queue() end
+        return
+    end
     if event=="UNIT_POWER_UPDATE" then
         if queued then energyOnly=nil
         elseif started and (refreshBook or ns.db.enabled or ns.db.unlocked) then queue() end
@@ -1231,7 +1241,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     end
     if event=="UNIT_AURA" and not ns.IsPlayerUnit(arg) then
         if ns.IsTargetUnit(arg) then
-            if not ns.WatchGouge() and not (displayed and displayed.boss) then return end
+            if not ns.WatchGouge() and not (displayed and (displayed.boss or displayed.autoScene and displayed.watchCleave)) then return end
         elseif not (displayed and displayed.watchCleave and ns.IsTrackedPlate(arg)) then return end
     end
     if event=="UNIT_TARGET" then

@@ -1,7 +1,7 @@
 local addonName, ns = ...
 local L = ns.L
 local defaults = {
-    bossStrategy="inherit", packStrategy="inherit", levelStrategy="inherit", levelDirect=false, adaptive=true, autoFinish=false, goal="xp", simRecord=false, opener="auto",
+    autoMode=false, bossStrategy="inherit", packStrategy="inherit", levelStrategy="inherit", levelDirect=false, adaptive=true, autoFinish=false, goal="xp", simRecord=false, opener="auto",
     enabled = true, strategy = "balanced", preset = "normal", cleave = false, fight = "long", burst = false, dagger = false,
     assist = true, resources = true, unlocked = false, summary = false, coach = false, saveHistory = false,
     levelKick="inherit", healSound=true, survival=true, trainer=true, poisonReminder=true,
@@ -14,7 +14,7 @@ local defaults = {
 local combatOptions = {adaptive=true,autoFinish=true,opener=true,bossStrategy=true, packStrategy=true, levelStrategy=true, levelDirect=true, strategy=true, enabled=true, preset=true, cleave=true, fight=true, burst=true, dagger=true,
                   threshold=true, blade=true, rush=true, cold=true, margin=true, kick=true, kickPredict=true}
 local sections = {
-    {"rotation","enabled","setup","preset","strategy","bossStrategy","packStrategy","levelStrategy","levelDirect","adaptive","autoFinish","goal","opener","fight","cleave","dagger","threshold","margin"},
+    {"rotation","enabled","setup","preset","autoMode","strategy","bossStrategy","packStrategy","levelStrategy","levelDirect","adaptive","autoFinish","goal","opener","fight","cleave","dagger","threshold","margin"},
     {"cooldowns","burst","blade","rush","cold","kick","kickPredict","levelKick","healSound","survival","poisonReminder"},
     {"appearance","layoutMode","style","size","scale","resources","motion","smooth","highlights","marker","timers","urgency","keyhints","prediction","warning","contrast","opacity","idleopacity","unlocked"},
     {"diagnostics","assist","summary","coach","saveHistory","simRecord","trainer"},
@@ -164,7 +164,14 @@ local function apply(key, value)
     end
     -- Presets never overwrite the usual rotation. Manual fight/target
     -- commands return to it, even when reselecting a saved preference.
-    if exitsPreset(key) then
+    if key=="cleave" and ns.db.autoMode then
+        ns.db.autoMode=false
+        notify("autoMode")
+        say(L.autoStop)
+        -- Reselecting ST or Cleave is also an explicit override.
+        ns.db.preset="normal"
+        notify("preset")
+    elseif exitsPreset(key) then
         ns.db.preset = "normal"
         notify("preset")
     elseif key == "enabled" and not value and ns.db.unlocked then
@@ -251,7 +258,7 @@ end
 
 local function set(key, value)
     if blocked(key) then return false end
-    if (key == "enabled" and not value and ns.db.unlocked) or (exitsPreset(key) and ns.db[key] == value) then
+    if (key=="cleave" and ns.db.autoMode) or (key == "enabled" and not value and ns.db.unlocked) or (exitsPreset(key) and ns.db[key] == value) then
         -- The Settings proxy skips its setter if the saved value is unchanged.
         apply(key, value)
         return true
@@ -298,6 +305,7 @@ local function help()
     say("Default   /stempo strategy balanced/cleave/finish")
     say("Overrides   /stempo strategy boss/pack/level balanced/cleave/finish/inherit")
     say("Leveling   /stempo leveling auto/direct   Cooldowns   /stempo hold burst/on/off")
+    say(L.autoHelp)
     say("Cadence   /stempo cadence   clocks   rotations   optimize   pace   watch   audit   cockpit")
     say("Crescendo   /stempo crescendo   meter   workshop   field   raidplan   scrub   monte   design   arrange")
     say("Encore   /stempo encore   evidence   calibration   itinerary   loadout   whatif   batch   stage   commander")
@@ -344,7 +352,17 @@ local shortcuts = {
 local function slash(input)
     local cmd, arg = input:lower():match("^%s*(%S*)%s*(.-)%s*$")
     local key, value
-    if (cmd=="panel" or cmd=="ui") and ns.OpenPanel then
+    if cmd=="auto" then
+        if arg=="on" or arg=="off" then
+            if not set("autoMode",arg=="on") then return end
+        elseif arg~="" and arg~="status" then return say(L.autoHelp) end
+        if not ns.db.autoMode then return say(L.autoMode.."   "..L.OFF) end
+        if not ns.db.adaptive then return say(L.autoNeeds) end
+        local cfg=ns.RotationConfig()
+        local state=cfg.preset~="normal" or cfg.fight=="short" or cfg.held
+        local mode=not state and ns.AutoReading and ns.AutoReading()
+        return say(L.autoMode.."   "..L.ON.."   "..(state and L.autoPaused or mode or L.autoWaiting))
+    elseif (cmd=="panel" or cmd=="ui") and ns.OpenPanel then
         if not blocked(cmd) then ns.OpenPanel(arg~="" and arg or nil) end
         return
     elseif ns.DeckViews and ns.DeckViews[cmd] then

@@ -192,7 +192,9 @@ function ns.RefreshBook()
     if IsInInstance then
         local ok,inside,kind=pcall(IsInInstance)
         if ok and readable(inside) and inside==true and readable(kind) and (kind=="party" or kind=="raid") then
-            book.instance=kind
+            book.instance,book.pve=kind,true
+        elseif ok and readable(inside) and inside==false and readable(kind) and kind=="none" then
+            book.pve=true
         end
     end
     -- Retain the retry budget only while the same effective ID lacks data.
@@ -655,17 +657,95 @@ end
 -- never permission to attack another unit. Limit work on crowded pulls.
 local breaks={[118]=true,[12824]=true,[12825]=true,[12826]=true,[6770]=true,
     [2070]=true,[11297]=true,[2094]=true,[1776]=true,[1777]=true,[8629]=true,[11285]=true,[11286]=true}
-local function vulnerable(unit)
+local function vulnerable(unit,strict)
     if not C_UnitAuras or not C_Secrets then return end
     local list=get(C_UnitAuras.GetUnitAuras,unit,"HARMFUL",12)
     if not inspectable(list) then return end
+    local incomplete=strict and #list>=12
     for i=1,math.min(12,#list) do
         local aura=list[i]
         if inspectable(aura) then
             local id=number(aura.spellId)
-            if id and breaks[id] and get(C_Secrets.ShouldSpellAuraBeSecret,id)==false then return true end
+            if strict and (not id or get(C_Secrets.ShouldSpellAuraBeSecret,id)~=false) then
+                incomplete=true
+            elseif id and breaks[id] and (strict or get(C_Secrets.ShouldSpellAuraBeSecret,id)==false) then return true end
+        elseif strict then incomplete=true end
+    end
+    if strict and not incomplete then return false end
+end
+
+-- An explicit Auto selection authorizes Pack advice only after a fresh
+-- second-enemy check. Manual Cleave keeps the older, less restrictive probe.
+local function partyOpponent(unit)
+    local target=unit.."target"
+    if get(UnitIsUnit,target,"player")==true then return true end
+    if get(UnitIsPlayer,target)~=true then return false end
+    if get(UnitInParty,target)==true then return true end
+    local slot=getNumber(UnitInRaid,target)
+    return slot and slot>=1 and slot<=40 or false
+end
+local function packCheck(s)
+    local n,extra=0,false
+    for unit in pairs(plates) do
+        n=n+1
+        if n>12 then s.crowded=true return nil end
+        local same=get(UnitIsUnit,unit,"target")
+        if same==nil then return nil end
+        if same==false then
+            local enemy=get(UnitCanAttack,"player",unit)
+            if enemy==nil then return nil end
+            if enemy then
+                if get(UnitExists,unit)~=true or get(UnitIsVisible,unit)~=true then return nil end
+                local range=get(C_Spell.IsSpellInRange,s.known.strike,unit)
+                if range==nil then return nil end
+                if range then
+                    if get(UnitIsPlayer,unit)~=false or get(UnitIsDeadOrGhost,unit)~=false then return nil end
+                    local controlled=vulnerable(unit,true)
+                    if controlled then s.ccRisk=true end
+                    if controlled~=false or get(UnitAffectingCombat,unit)~=true or not partyOpponent(unit) then return nil end
+                    extra=true
+                end
+            end
         end
     end
+    return extra
+end
+
+-- Use a snapshot-local overlay. Never activate a preset or change the
+-- player's stored strategy, learning mode, Kick, cooldown or HUD settings.
+local function automatic(s,cfg)
+    if not cfg.adaptive or cfg.preset~="normal" or cfg.fight=="short" or cfg.held then return cfg end
+    local view=setmetatable({cleave=false,blade=false},{__index=cfg})
+    local kind=s.environment
+    if not kind or not ns.book.pve or not s.valid or s.melee~=true or s.stealth or s.switchOnly then return view end
+    if kind=="boss" or kind=="raidBoss" or kind=="dungeonBoss" then
+        s.autoScene="autoBoss"
+        view.strategy=cfg.bossStrategy~="inherit" and cfg.bossStrategy or cfg.strategy
+        if s.known.slice and s.context~="dying" and s.context~="short" and s.pace~="closing" then
+            s.short=false
+        end
+        return view
+    end
+    s.autoScene="autoSingle"
+    if not s.known.blade or not cfg.blade or not s.known.strike then return view end
+    s.watchCleave=true
+    if get(UnitIsBossMob,"target")~=false or not get(UnitClassification,"target") then
+        s.autoScene="autoBlocked"
+        return view
+    end
+    local pack=packCheck(s)
+    if pack and vulnerable("target",true)~=false then pack=nil end
+    if pack==nil then s.autoScene="autoBlocked" return view end
+    if not pack then return view end
+    view.strategy=cfg.packStrategy~="inherit" and cfg.packStrategy or "cleave"
+    view.cleave,view.blade=true,true
+    s.cleaveWindow,s.autoScene=true,"autoPack"
+    if not s.holdBurst then
+        s.holdBurst,s.personalHold=ns.HoldBurst(view,kind,s.lifetime,s.typical,ns.CooldownLead())
+        s.packReserve=ns.PackReserve and ns.PackReserve(view,kind,s.lifetime or s.typical)
+        if s.packReserve then s.holdBurst=true end
+    end
+    return view
 end
 
 function ns.ExtraAttacker(inRangeID)
@@ -905,6 +985,10 @@ function ns.Snapshot(previousSwitch,previousKick)
     end
     if not s.switchOnly then
         if watched then s.melee = get(C_Spell.IsSpellInRange, watched, "target") end
+        if cfg.autoMode then
+            cfg=automatic(s,cfg)
+            s.config=cfg
+        end
         if cfg.kick and k.kick and book.icons.kick and not s.stealth then checkKick(s,k.kick) end
         if s.melee == false and not s.interruptible and not s.inspectPlates then
             if not s.stealth then checkDefense(s,book) end
@@ -1048,7 +1132,12 @@ function ns.Snapshot(previousSwitch,previousKick)
         ns.CheckThreat(s)
         if s.ready.blade and s.usable.blade and k.strike and ns.BladeAllowed(cfg) then
             s.watchCleave=true
-            s.cleaveWindow,s.ccRisk,s.crowded=ns.ExtraAttacker(k.strike)
+            if s.autoScene=="autoPack" then
+                -- Range can change without a nameplate or aura event.
+                s.planExpiry=math.min(s.planExpiry or math.huge,GetTime()+.4)
+            elseif not s.autoScene then
+                s.cleaveWindow,s.ccRisk,s.crowded=ns.ExtraAttacker(k.strike)
+            end
             if s.ccRisk or s.crowded then s.ready.blade,s.usable.blade=false,false end
         elseif cfg.survival and (cfg.layoutMode=="apex" or cfg.layoutMode=="compact") then
             s.crowdCheck=true

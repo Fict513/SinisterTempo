@@ -1,18 +1,37 @@
-# Sinister Tempo 16.0.0 · Detailed guide
+# Sinister Tempo 16.1.0 · Detailed guide
 
 [⬅ Illustrated setup](README.md) · [Offline tests](#offline-test-selection)
 
 A manual PvE rotation advisor for Combat Rogues in WoW Forever. Keep one clear action cue, review the last fight or compare how two strategies perform across similar fights. You choose every target, ability and item.
 
-**[Download Sinister Tempo 16.0.0](https://github.com/Fict513/SinisterTempo/releases/download/v16.0.0/SinisterTempo-16.0.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.0.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
+**[Download Sinister Tempo 16.1.0](https://github.com/Fict513/SinisterTempo/releases/download/v16.1.0/SinisterTempo-16.1.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.1.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
 
-**Prerelease** for interface 16001. All 460 offline Lua suites passed on the packaged and installed copies. The packaged offline benchmark measured 30.00 µs per update, above the 25 µs target. In-game checks remain open.
+**Prerelease** for interface 16001. All 462 offline Lua suites passed on the packaged copy. The packaged offline benchmark with Auto off measured 30.08 µs per update, above the 25 µs target. In-game checks remain open.
 
 ## Install and start
 
 1. Close the game. Extract the linked addon ZIP into `World of Warcraft\_forever_\Interface\AddOns`. GitHub's automatic source archives add an extra wrapper.
 2. Confirm the manifest is at `AddOns\SinisterTempo\SinisterTempo.toc`, then launch the game and enable Sinister Tempo on your Rogue.
-3. Run `/stempo check` and confirm **16.0.0**. Use `/stempo cadence` to open the dashboard or `/stempo onboarding` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
+3. Run `/stempo check` and confirm **16.1.0**. Use `/stempo cadence` to open the dashboard or `/stempo onboarding` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
+
+## Automatic Fight Advice
+
+Auto is **off by default**. To try it between fights, type `/stempo auto on` or enable **Automatic fight advice** in the addon’s Settings. To inspect the decision, use `/stempo auto status`. If Auto is paused, check that your preset is Normal (`/stempo resume`), the fight is Long or Leveling, Adaptive is enabled and cooldown holds are off. Manual Boss, Pack, Short and cooldown holds take priority.
+
+| Reading | What the icon uses |
+| --- | --- |
+| Auto · Single | Your usual strategy. Blade Flurry is held even if Burst is on. |
+| Auto · Pack | Your Pack strategy or Cleave First when Pack is set to Inherit. Auto can suggest a learned and enabled Blade Flurry even with manual Cleave off. Cooldowns, Energy and higher priorities still apply. |
+| Auto · Boss | Your Boss strategy or default strategy. Auto holds Blade Flurry and considers sustained Slice and Dice when appropriate. Boss identity takes precedence over a second enemy. |
+| Auto · Hold cleave | The addon found a potential hazard or could not verify that cleaving was appropriate. |
+
+Auto looks for a readable PvE fight in melee. For Pack it needs a second visible, engaged hostile NPC in Sinister Strike range who is attacking you or a player in your group. Turn on enemy nameplates. The scan considers up to 12 plates and holds cleave when it encounters too many, a bystander in reach, recognized breakable control or missing information. Some enemies and effects can be invisible to the addon. Check the pull before using Blade Flurry.
+
+**Manual control** — Type `/stempo auto off` outside combat to return to your saved preferences. Selecting `/stempo st` or `/stempo cleave` turns Auto off even during combat. Manual single-target with Burst on can still suggest Blade Flurry. To disable that ability’s advice altogether, use `/stempo blade off`.
+
+Auto changes recommendations only. It leaves your targets, key bindings, actions and saved preset under your control. Auto and manual play use separate Playbook evidence. Turning on Auto leaves recording and Cadence permissions unchanged.
+
+![Simulated two-target advice with a placeholder icon](pictures/automatic.png)
 
 ## 16.0 · Cadence
 
@@ -251,9 +270,11 @@ Apex recognizes Whitemane, Doan, Herod and Baron Geddon. Encounter hints depend 
 
 ## Offline test selection
 
-The repository includes 332 standalone Lua suites and six test helpers for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
+The repository includes 334 standalone Lua suites and six test helpers for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
 
 ```sh
+lua5.1 tests/automatic161.lua
+lua5.1 tests/autohistory161.lua
 lua5.1 tests/cadence160budget.lua
 lua5.1 tests/suite160navigator.lua
 lua5.1 tests/suite160asynccompleted.lua
@@ -276,4 +297,4 @@ lua5.1 tests/engine100.lua
 lua5.1 tests/switch.lua
 ```
 
-**ZIP SHA-256** `D0248B1E5F335186E7EF794C15CF1DEB0442CD941DCECB9EE2CC32F0E1057716`
+**ZIP SHA-256** `5438F8CDF2244685579DB68BB24316F5E902C8FFB9E5EC65B30CAE21DC1555BD`

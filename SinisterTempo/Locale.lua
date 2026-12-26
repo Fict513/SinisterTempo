@@ -1,6 +1,15 @@
 local _, ns = ...
 
 ns.L = {
+    autoMode="Automatic fight advice",
+    autoModeTip="In Adaptive Normal mode, use Boss priorities on bosses and Pack priorities with a second engaged enemy in melee. Otherwise hold Blade Flurry. Manual ST or Cleave turns this off.",
+    autoHelp="/stempo auto on | off | status   ·   Automatic single target, pack and boss advice",
+    autoPaused="Paused by your current preset, fight or hold setting.",
+    autoWaiting="Waiting for a combat reading.",
+    autoSingle="Auto · Single", autoBoss="Auto · Boss", autoPack="Auto · Pack",
+    autoBlocked="Auto · Hold cleave",
+    autoNeeds="Enable adaptive planning to use automatic fight advice.",
+    autoStop="Manual target mode selected. Automatic fight advice is off.",
     apex="Apex",apexTip="Quiet when stable. Show warnings, changes and closing windows.",
     compact="Compact",compactTip="One move with brief danger and XP pace labels.",
     momentum="Momentum",momentumTip="Conditional forecasts, Energy tick and priority warnings.",

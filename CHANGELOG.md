@@ -1,5 +1,22 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 16.1.0 · Automatic Fight Advice
+
+[Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v16.1.0/SinisterTempo-16.1.0-WoW-Forever.zip) · [Illustrated setup](https://github.com/Fict513/SinisterTempo/blob/v16.1.0/README.md) · [Auto guide](https://github.com/Fict513/SinisterTempo/blob/v16.1.0/GUIDE.md#automatic-fight-advice)
+
+**Auto switches recommendations between single targets, packs and bosses.** Type `/stempo auto on` outside combat to enable it. You still select targets and press the abilities.
+
+- Auto can recommend Blade Flurry when a second engaged enemy is in melee and fighting you or a group member. It holds cleave on bosses, on recognized breakable control and when it lacks a clear reading.
+- Use `/stempo auto status` to check the active recommendation mode. Manual Boss, Pack, Short and cooldown holds take priority.
+- Use `/stempo auto off` between pulls, or select `/stempo st` or `/stempo cleave` to exit Auto during combat.
+- Playbook keeps separate evidence for manual and automatic advice. Existing recording and Cadence preferences are preserved.
+
+**Prerelease for Combat Rogue PvE** · WoW Forever interface 16001. Auto is off by default. It requires Normal mode and Adaptive planning. The scan covers up to 12 enemy nameplates and can miss hazards.
+
+The ZIP passed 462 offline Lua suites, including 1,507,968 priority combinations. The existing benchmark with Auto off measured 30.08 µs per update, above the 25 µs target. Live gameplay and performance with Auto enabled remain unverified.
+
+**ZIP SHA-256** `5438F8CDF2244685579DB68BB24316F5E902C8FFB9E5EC65B30CAE21DC1555BD`
+
 ## Sinister Tempo 16.0.0 · Cadence
 
 [Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v16.0.0/SinisterTempo-16.0.0-WoW-Forever.zip) · [Guide](https://github.com/Fict513/SinisterTempo/blob/v16.0.0/README.md) · [Encounter sources](https://github.com/Fict513/SinisterTempo/blob/v16.0.0/ENCOUNTERS.md)

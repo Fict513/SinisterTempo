@@ -92,6 +92,13 @@ local function signature(c)
         modes[c.fight],modes[c.goal],modes[c.strategy],modes[c.opener],c.threshold,floor(c.margin*10+.5)}
     for _,k in ipairs(options) do id[#id+1]=c[k] and 1 or 0 end
     for _,k in ipairs(moves) do id[#id+1]=b.known[k] or 0 end
+    -- Keep manual history valid. A distinct suffix prevents automatic pack
+    -- and boss policies from borrowing evidence from a manual rotation.
+    if c.autoMode then
+        id[#id+1]=1
+        id[#id+1]=modes[c.packStrategy] or 0
+        id[#id+1]=modes[c.bossStrategy] or 0
+    end
     return table.concat(id,".").."/"..traits
 end
 local environments={field=true,elite=true,party=true,raid=true,boss=true,dungeonBoss=true,raidBoss=true}
@@ -107,13 +114,13 @@ local function validSetup(id,level)
     local fixed,ranks=id:match("^(%d[%d%.]*)/(%d[%d%.]*)$")
     if not fixed or fixed:match("^(%d+)%.")~=level or id:find("..",1,true) or id:find("./",1,true)
         or id:sub(-1)=="." then return end
-    local n=0
+    local n,total=0,14+#options+#moves
     for value in fixed:gmatch("%d+") do
         n=n+1
         local upper=n>=15 and n<15+#options and 1 or n>=4 and n<=14 and 6 or 1e9
         if not integer(tonumber(value),0,upper) then return end
     end
-    if n~=14+#options+#moves then return end
+    if n~=total and not (n==total+3 and fixed:match("%.1%.[0-3]%.[0-3]$")) then return end
     if ranks=="0" then return true end
     n=0
     for value in ranks:gmatch("%d+") do
@@ -748,6 +755,7 @@ end
 local function matched(r,s,reason,now)
     local p=ns.CurrentPull()
     if s.interruptible or s.askKick or s.switchLeft or s.pooling then return reject("Interrupt or Energy reserve.") end
+    if s.autoScene=="autoBlocked" then return reject("Uncertain second target.") end
     if s.defense or s.controlled or s.ccRisk or s.threatWarning then return reject("Defense, control or threat.") end
     if s.melee~=true then return reject("Melee range unavailable.") end
     if not integer(s.cp,0,5) or not integer(s.maximum,1,1000) or not numeric(s.energy,0,s.maximum) then

@@ -71,7 +71,7 @@ local function fake(w,e)
 end
 local w=start(fake)
 local ns=w.ns
-assert(w.version=="16.0.0" and ns.apex and not ns.db.saveHistory)
+assert(w.version=="16.1.0" and ns.apex and not ns.db.saveHistory)
 local a=ns.apex
 w.command("apex")
 local p=ns.studio

@@ -145,7 +145,7 @@ local function safe(s,key,reason,detail,now)
         or s.controlled or s.switchOnly or s.switchLeft or s.interruptible or s.askKick or s.castEnd
         or s.groupCast or s.dangerCast or s.poolAt or s.personalHold or s.bossHeal
         or s.pooling or s.poolCost or s.threatCost or s.escapeCost or s.threatWarning or s.defense or s.pressure
-        or s.danger and s.danger~=0 or s.mechanic or s.ccRisk or s.crowded or s.cleaveWindow or s.extraRisk
+        or s.danger and s.danger~=0 or s.mechanic or s.autoScene=="autoBlocked" or s.ccRisk or s.crowded or s.cleaveWindow or s.extraRisk
         or s.riskTime or s.tickUncertain or s.networkDelay and not number(s.networkDelay,0,.45)
         or s.saveForNext or s.packReserve or s.follow or s.protectSlice or s.holdBurst or s.momentumWake
         or s.encoreKey or s.planSuperseded or s.plan and s.plan.limited
