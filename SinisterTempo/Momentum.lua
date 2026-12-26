@@ -178,6 +178,7 @@ function ns.MomentumEvent(event,arg,second)
         local now=GetTime()
         local prev=swings[key]
         local confirmed=prev and abs(prev.at-now)<=.18 and abs(prev.period-arg)<=.12
+        if key=="main" and prev and prev.confirmed then ns.PulseClock("main",now-prev.at) end
         swings[key]={period=arg,at=now+arg,confirmed=confirmed}
         return true
     elseif event=="UNIT_ATTACK_SPEED" or event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_REGEN_ENABLED"

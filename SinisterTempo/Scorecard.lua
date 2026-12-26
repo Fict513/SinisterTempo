@@ -96,6 +96,7 @@ function ns.ScoreDecision(s,key,reason,now)
         if ns.VirtuosoForecast then ns.VirtuosoForecast(waiting.key,key) end
         if not waiting.pull.mixed then ns.MaestroForecast(waiting.pull.key,waiting.key,key) end
         if not waiting.shadow then
+            ns.PulseForecast(waiting.key,key)
             increment("tested")
             if key==waiting.key then increment("agreed") end
         end
@@ -115,6 +116,7 @@ function ns.ScoreCast(id,s,key,reason,now)
     for move in pairs(moves) do if id==s.known[move] then actual=move break end end
     local dt=now-v.at
     if not actual or dt<0 or dt>5 then return end
+    ns.PulseCast(actual==key)
     increment("casts")
     if actual=="strike" or actual=="backstab" or actual=="shank" then
         increment("builders")

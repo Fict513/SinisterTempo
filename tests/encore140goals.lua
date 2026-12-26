@@ -1,0 +1,21 @@
+local make=dofile("tests/encore140client.lua")
+local function check(goal,metric,edit,changed)
+    local w=make(goal)
+    local t=w.seed(24,edit)
+    assert(t.rows[1].metric==metric,t.rows[1].metric)
+    w.command("encore on")
+    w.begin()
+    assert((w.last.encoreKey~=nil)==changed,w.ns.EncoreSummary().why)
+    if changed and goal=="dps" then assert(w.last.playbookReason:find("50%% higher personal DPS")) end
+    if changed and goal=="safe" then assert(w.last.playbookReason:find("8.0 points less health lost",1,true)) end
+    w.finish()
+end
+check("xp","cycle",nil,true)
+check("safe","loss",nil,true)
+check("dps","dps",nil,true)
+check("dps","seconds",function(x) x.dps=nil end,false)
+check("xp","seconds",function(x) x.gap=nil end,false)
+check("safe","loss",function(x) x.loss=8 end,false)
+check("xp","cycle",function(x,i,back) x.gap=back and 1 or 12 end,false)
+check("dps","dps",function(x,i,back) x.loss=back and 5 or 15 end,false)
+print("Encore required direct cycle, DPS or health evidence and rejected proxy metrics.")

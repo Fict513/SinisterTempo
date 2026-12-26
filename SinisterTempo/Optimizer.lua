@@ -64,6 +64,7 @@ function ns.PrepareOptimizer(s,previous,lastKey,now)
         or not s.energy or s.energy<0 or s.energy>s.maximum or not s.cp then return end
     if ns.AdaptApex then ns.AdaptApex(s,m) end
     ns.TrackEnergy(s,now)
+    if ns.PulsePrepare then ns.PulsePrepare(s,m,s.cp>=ns.FinishAt(s) and "evis" or s.snapshotBuilder) end
     m.forecastRate=s.routeRegen or s.regen
     if not positive(m.forecastRate) then return end
     if s.chain and s.lifetime and s.lifetime<4 and positive(m.strikeCost) then
@@ -72,7 +73,7 @@ function ns.PrepareOptimizer(s,previous,lastKey,now)
         local hold=ns.Goal(s)=="dps" and 0 or min(s.maximum,max(0,m.strikeCost-m.forecastRate*s.recovery))
         m.reserve=max(min(s.maximum,hold+(hold>0 and m.personalPool or 0)),s.poolCost or 0,s.escapeCost or 0)
     end
-    local same=previous and previous.model and previous.known==s.known and previous.cp==s.cp
+    local same=previous and not previous.encoreKey and previous.model and previous.known==s.known and previous.cp==s.cp
         and previous.config==s.config and previous.short==s.short and previous.environment==s.environment
         and previous.pace==s.pace and previous.hasDagger==s.hasDagger and previous.plan
         and previous.planAt and now-previous.planAt<=.5 and previous.energy and math.abs(previous.energy-s.energy)<=math.min(4,m.forecastRate*.3)

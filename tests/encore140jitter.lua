@@ -1,0 +1,21 @@
+local w=dofile("tests/encore140client.lua")()
+w.seed()
+w.command("encore on")
+w.begin()
+local function update()
+    w.event("UNIT_POWER_UPDATE","player","ENERGY")
+end
+assert(w.last.encoreKey=="strike" and w.icon()==1752)
+update()
+assert(w.last.encoreKey=="strike" and w.icon()==1752 and w.ns.EncoreSummary().changes==1)
+w.cooling[1752]=true
+update()
+assert(w.icon()==53 and not w.last.encoreKey)
+w.cooling[1752]=false
+update()
+assert(w.icon()==53 and not w.last.encoreKey and w.ns.EncoreSummary().why:find("settle"))
+w.finish()
+w.begin()
+assert(w.last.encoreKey=="strike" and w.ns.EncoreSummary().changes==2)
+w.finish()
+print("Encore rechecks every display, immediately yields to lockout and damps re-entry.")

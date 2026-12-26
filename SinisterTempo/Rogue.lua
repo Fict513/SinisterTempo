@@ -263,7 +263,8 @@ local function readSlice(now, ids)
             if not ok or not readable(aura) then
                 unknown = true
             elseif aura ~= nil then
-                if not inspectable(aura) then return end
+                -- The value was checked above. Only its table and expiration field remain.
+                if type(aura)~="table" or not tableAccess or not tableAccess(aura) then return end
                 local expires = number(aura.expirationTime)
                 if not expires or expires <= 0 then return end
                 return math.max(0, expires - now),expires
@@ -283,7 +284,7 @@ local function ready(id,key)
     if secret(active) or not access(active) or secret(enabled) or not access(enabled) then return end
     if enabled==false then return false end
     if active==true then
-        if enabled==true then ns.MeasureActiveCooldown(key,id,cd) end
+        if enabled==true and (key=="blade" or key=="rush" or key=="cold") then ns.MeasureActiveCooldown(key,id,cd) end
         return false,enabled==true
     end
     if enabled==true and active==false then return true end
@@ -763,6 +764,7 @@ end
 local function checkKick(s, id)
     if get(UnitAffectingCombat,"player")~=true then return end
     s.kickMargin=ns.ReactionFloor(s.config)
+    if s.config.adaptive and ns.ResponseBudget then s.kickMargin=math.max(s.kickMargin,ns.ResponseBudget("kick") or 0) end
     s.inspectPlates=s.config.kickHeals and next(candidates)~=nil
     if s.inspectPlates then check(s,"kick",true) end
     if s.kickBlocked or get(UnitAffectingCombat,"target")~=true then return end
@@ -880,7 +882,9 @@ function ns.Snapshot(previousSwitch,previousKick)
         s.inspectPlates=true
         check(s,"kick",true)
     elseif not s.stealth then
-        s.context,s.targetHealthRead,s.pace,s.planExpiry,s.lifetime,s.typical,s.environment,s.chain,s.holdBurst,s.targetHP,s.personalHold,s.packReserve=ns.LevelContext(cfg)
+        if cfg.preset=="normal" then
+            s.context,s.targetHealthRead,s.pace,s.planExpiry,s.lifetime,s.typical,s.environment,s.chain,s.holdBurst,s.targetHP,s.personalHold,s.packReserve=ns.LevelContext(cfg)
+        else ns.ResetEncounter(false) end
         if cfg.adaptive and ns.ApexBoss then
             s.boss=ns.ApexBoss(ns.CurrentPull())
             if not s.boss and book.instance and cfg.preset~="normal" and get(UnitIsPlayer,"target")==false then
@@ -957,11 +961,17 @@ function ns.Snapshot(previousSwitch,previousKick)
     end
     check(s, "evis")
     optional(s,"riposte")
-    if s.energy or cfg.assist then optional(s,"shank") end
+    -- On a plain sustained rotation the current Energy veto is definitive.
+    -- A model can still use future cooldowns, so keep all of its probes.
+    local plainRenewal=not s.environment and s.sliceLeft and s.sliceLeft>0 and s.energy and s.maximum and s.maximum>0
+    if (s.energy or cfg.assist) and not (plainRenewal and s.boot==false and s.shankGain
+        and s.energy+s.shankGain>s.maximum) then optional(s,"shank") end
     if s.context~="dying" and not s.holdBurst then
         if ns.BladeAllowed(cfg) then optional(s,"blade") end
-        if cfg.burst and cfg.rush then optional(s,"rush") end
-        if cfg.burst and cfg.cold then optional(s,"cold") end
+        if cfg.burst and cfg.rush and not (plainRenewal and s.energy>.45*s.maximum) then optional(s,"rush") end
+        -- Without a projection, Cold Blood only competes at five points.
+        -- Keep the query for unknown points and every modeled encounter.
+        if cfg.burst and cfg.cold and (s.cp==5 or not s.cp or s.environment) then optional(s,"cold") end
     end
     local maintaining = s.sliceLeft and s.sliceLeft > 0
     local finish = s.cp and k.evis and ns.FinishAt(s)
@@ -1088,7 +1098,7 @@ function ns.Snapshot(previousSwitch,previousKick)
         and cfg.survival and (cfg.layoutMode=="apex" or cfg.layoutMode=="compact") then
         s.planExpiry=math.min(s.planExpiry or math.huge,ns.apex.untilTime)
     end
-    ns.ReadForecast(s,energyCost)
+    if s.environment then ns.ReadForecast(s,energyCost) end
     return s
 end
 

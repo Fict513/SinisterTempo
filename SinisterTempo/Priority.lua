@@ -127,7 +127,22 @@ end
 local function route(s,spend,lead,beforeShank)
     if lead or spend or not s.memoPlan then return calculateRoute(s,spend,lead,beforeShank) end
     if not s.directTime then
-        s.directTime,s.directKey,s.preferredTime=calculateRoute(s,spend)
+        local c=s.cost
+        local k=s.snapshotBuilder
+        local rate=s.routeRegen or s.regen
+        if k and c and c[k] and c.slice and rate and rate>0 and s.energy and s.usable[k] then
+            local price=c[k]
+            local energy=s.energy
+            local pad=margin(s)+(s.renewBuffer or 0)
+            local floor=s.cp==0 and 0 or 2
+            local preferred=max(floor,max(max(0,(price-energy)/rate)+1,(price+c.slice-energy)/rate)+pad)
+            local t,nextKey=preferred,k
+            if k=="backstab" and s.known.strike and (s.usable.strike or s.low.strike) and c.strike and c.strike<price then
+                t=max(floor,max(max(0,(c.strike-energy)/rate)+1,(c.strike+c.slice-energy)/rate)+pad)
+                if s.sliceLeft and s.sliceLeft<=preferred and s.sliceLeft>t then nextKey="strike" end
+            end
+            s.directTime,s.directKey,s.preferredTime=t,nextKey,preferred
+        else s.directTime,s.directKey,s.preferredTime=calculateRoute(s,spend) end
     end
     return s.directTime,s.directKey,s.preferredTime
 end
@@ -307,6 +322,27 @@ function ns.BuildTimes(s, key, allowWait)
         cheap = "strike"
     end
     local second = steps==2 and cheap or nil
+    -- When each later move costs at least one second of regeneration,
+    -- the final funding deadline covers every earlier Energy wait. The
+    -- remaining lower bound is the uninterrupted action count. Keep the
+    -- event-by-event calculation for cooldowns, uncertain costs and waits.
+    local rate=s.routeRegen or s.regen
+    if s.memoPlan and not key and not allowWait and s.usable[first] and s.usable[cheap]
+       and rate and rate>0 and s.energy and c.slice and c.slice>=rate and c.evis>=rate and c[cheap]>=rate then
+        local cost=c[cheap]
+        local paid=steps==2 and cost+cost or cost
+        local pad=margin(s)+(s.spendBuffer or 0)
+        local direct=max(3+steps,max(2+steps,(paid+c.evis+cost+c.slice-s.energy)/rate)+pad)
+        if left<=direct then return end
+        local preferred=direct
+        if first~=cheap then
+            paid=steps==2 and c[first]+cost or c[first]
+            preferred=max(3+steps,max(2+steps,(paid+c.evis+cost+c.slice-s.energy)/rate)+pad)
+        end
+        local nextKey=left>preferred and first or cheap
+        s.buildTime,s.buildKey,s.preferredBuild,s.buildPoints=direct,nextKey,preferred,steps
+        return direct,nil,nextKey,preferred,steps
+    end
     local direct = forecast(s, cheap, true, nil, cheap, second, nil, allowWait)
     if not direct or left <= direct then return end
     local preferred = direct
@@ -485,7 +521,8 @@ function ns.NextBoundary(s, key, reason, detail)
     if not left or left <= 0 then return end
     if reason == "POOL" then return ns.poolUntil end
     if left > 2 then
-        local window = nearer(left, 2, ns.RefreshWindow(s))
+        local cached=s.memoPlan and s.planThreshold and s.cp and s.cp>0 and s.cp<s.planThreshold and s.directTime
+        local window = nearer(left, 2, cached or ns.RefreshWindow(s))
         if s.pace=="raid" and key=="rush" then window=nearer(left,window,4) end
         if detail=="ADAPT_RUSH" or detail=="ADAPT_FLASH" then window=nearer(left,window,6) end
         if key == "blade" or key == "riposte" then
@@ -504,7 +541,12 @@ function ns.NextBoundary(s, key, reason, detail)
         elseif key=="rush" then
             window = nearer(left,window,rushWindow(s))
         elseif holds[detail] or detail=="DAGGER_PLAN" or (key=="backstab" and s.cost and s.cost.evis) then
-            local direct, _, _, preferred = ns.BuildTimes(s, holds[detail])
+            local direct,preferred
+            if s.memoPlan and s.buildTime and not holds[detail] then direct,preferred=s.buildTime,s.preferredBuild
+            else
+                local d,_,_,p=ns.BuildTimes(s, holds[detail])
+                direct,preferred=d,p
+            end
             window = nearer(left, window, direct)
             window = nearer(left, window, preferred)
         end
@@ -647,6 +689,23 @@ function ns.CanPairRush(s)
     return ready(s,"rush") and rushFits(s) and ready(s,"blade") and fits(s,"blade")
 end
 
+local function regularBuild(s,cp,maintain,left)
+    if shank(s) then return "shank", "ENERGY" end
+    if cp == nil and (maintain or s.known.evis) then return nil, "UNKNOWN" end
+    if maintain and cp > 0 and left == nil then return nil, "UNKNOWN" end
+    if maintain and cp > 0 and left <= ns.RefreshWindow(s) then return refresh(s) end
+    if maintain and left and left > 0 and cp and ns.Builder(s) == "backstab" then
+        local _, _, first = ns.BuildTimes(s)
+        if first == "strike" then return first, "BUILD", "DAGGER_PLAN" end
+        local _, builder = route(s, false)
+        if builder == "strike" then
+            local key, why = nextMove(s, builder, "BUILD")
+            return key, why, "CHEAP_BUILD"
+        end
+    end
+    return nextMove(s, ns.Builder(s), "BUILD")
+end
+
 function ns.Choose(s)
     if not s.valid and not s.switchOnly then return nil, "NO_TARGET" end
     if s.busy then return nil, "HIDDEN" end
@@ -744,6 +803,12 @@ function ns.Choose(s)
         end
         return urgent, "BUILD", "CARRY"
     end
+    -- No competing cooldown, spend or haste strategy. Both paths still
+    -- use the exact same refresh checks, action prices and dagger deadlines.
+    if s.memoPlan and s.planThreshold and cp and cp>0 and cp<s.planThreshold and not s.pace and cfg.strategy=="balanced"
+        and not (s.ready.riposte or s.ready.blade or s.ready.shank or s.ready.rush or s.ready.cold) then
+        return regularBuild(s,cp,maintain,left)
+    end
     local parry = ready(s, "riposte")
     local blade = ns.BladeAllowed(cfg) and s.melee and ready(s, "blade")
     local cold = cfg.burst and cfg.cold ~= false and cp == 5 and ready(s, "cold")
@@ -838,20 +903,7 @@ function ns.Choose(s)
         return nextMove(s, "evis", "SPEND")
     end
 
-    if shank(s) then return "shank", "ENERGY" end
-    if cp == nil and (maintain or s.known.evis) then return nil, "UNKNOWN" end
-    if maintain and cp > 0 and left == nil then return nil, "UNKNOWN" end
-    if maintain and cp > 0 and left <= ns.RefreshWindow(s) then return refresh(s) end
-    if maintain and left and left > 0 and cp and ns.Builder(s) == "backstab" then
-        local _, _, first = ns.BuildTimes(s)
-        if first == "strike" then return first, "BUILD", "DAGGER_PLAN" end
-        local _, builder = route(s, false)
-        if builder == "strike" then
-            local key, why = nextMove(s, builder, "BUILD")
-            return key, why, "CHEAP_BUILD"
-        end
-    end
-    return nextMove(s, ns.Builder(s), "BUILD")
+    return regularBuild(s,cp,maintain,left)
 end
 
 -- A client suggestion can fill a gap in our data, but cannot override an

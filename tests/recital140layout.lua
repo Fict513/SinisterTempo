@@ -1,0 +1,11 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+w.command("stage")
+w.clickKey("bElm") w.clickKey("nudgeUp") w.clickKey("nudgeRight")
+local v=ns.db.stage
+assert(v.badgeX==8 and v.badgeY==8 and v.queueX==0 and v.barY==0)
+w.clickKey("vertical") w.clickKey("compactQ") w.clickKey("jade")
+ns.InitStage(false)
+assert(ns.db.stage.compact and ns.db.stage.vertical and ns.db.vTheme=="jade")
+assert(not ns.StageEdit("bar 501 0") and ns.StageEdit("note -500 500"))
+assert(ns.StageEdit("reset") and ns.db.stage.noteX==0)
+w.clean() print("Recital layout passed.")

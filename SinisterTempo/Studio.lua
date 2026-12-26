@@ -165,10 +165,11 @@ function pages.setupView(p)
 end
 local function validate(p)
     p.code=p.box:GetText()
-    p.preview=ns.ReadSettings(p.code)
+    p.preview,p.pendingStage=ns.ReadStage(p.code)
     p.notice=p.preview and fmt("%s  ·  %s  ·  %d CP  ·  %s  ·  Burst %s  ·  Kick %s",
         p.preview.fight,p.preview.goal,p.preview.threshold,L[p.preview.layoutMode],
         p.preview.burst and "on" or "off",p.preview.fight=="level" and p.preview.preset=="normal" and p.preview.levelKick~="inherit" and p.preview.levelKick or ns.KickMode(p.preview)) or "Invalid code. Your settings are unchanged."
+    if p.pendingStage then p.notice=p.notice.."   /   HUD + "..p.pendingStage.theme end
     ns.RefreshStudio()
 end
 function pages.shareView(p)
@@ -185,25 +186,33 @@ function pages.shareView(p)
         ns.RefreshStudio()
     end)
     button(p,"validate",190,428,156,"Check code",function() validate(p) end)
+    button(p,"hudExport",356,428,156,"Include HUD",function()
+        p.box:SetText(ns.StageExport() or "")
+        if p.box.SetFocus and p.box.HighlightText then p.box:SetFocus() p.box:HighlightText() end
+        p.preview,p.notice=nil,"Ctrl+C copies the profile, theme and queue layout. No recordings or sound preferences."
+        ns.RefreshStudio()
+    end)
     if p.preview then
         button(p,"apply",522,428,159,L.applyView,function()
             if p.code~=p.box:GetText() then return validate(p) end
-            if ns.ApplyProfile(p.preview) then ns.OpenStudio("dashboard") end
+            if ns.ApplyProfile(p.preview) then ns.ApplyStage(p.pendingStage) ns.OpenStudio("dashboard") end
         end,true)
     end
 end
 ns.ApexPages(pages,tile)
 ns.VirtuosoPages(pages,tile)
 ns.MaestroPages(pages,tile)
+ns.ConcertPages(pages)
 local function show(p)
     if not p:IsShown() or InCombatLockdown() then return end
     local w,h=UIParent:GetWidth(),UIParent:GetHeight()
     if w and h and w>8 and h>8 then p:SetScale(math.min(1,(w-8)/706,(h-8)/486)) end
     ui.begin(p)
     ui.icon(p,24,12,44,"Interface\\AddOns\\SinisterTempo\\Media\\Badge.tga")
-    text(p,79,15,384,"Sinister Tempo   /   Maestro","gold",21,37)
-    button(p,"maestroHome",435,18,139,"Maestro   13.0","maestro",p.page=="maestroView")
+    text(p,79,15,384,"Sinister Tempo   /   Encore","gold",21,37)
+    button(p,"maestroHome",358,18,99,"Maestro","maestro",p.page=="maestroView")
     button(p,"close",586,18,95,L.closeView,function() p:Hide() end)
+    button(p,"encoreHome",464,18,110,"Encore 14","encore",p.page=="encoreView")
     for i,k in ipairs(tabs) do
         local tab=k
         button(p,k,24+(i-1)*95,68,87,L[k],function()
@@ -239,7 +248,7 @@ function ns.OpenStudio(cmd,code)
         p.box:SetPoint("TOPLEFT",p,"TOPLEFT",37,-242)
         p.box:SetSize(625,33)
         p.box:SetAutoFocus(false)
-        p.box:SetMaxLetters(260)
+        p.box:SetMaxLetters(360)
         p.box:SetFont(STANDARD_TEXT_FONT,14,"")
         p.box:SetTextColor(.94,.92,1)
         p.box:EnableMouse(true)
@@ -249,7 +258,7 @@ function ns.OpenStudio(cmd,code)
         ns.studio=p
     end
     local p=ns.studio
-    p.page=ns.MaestroViews[cmd] or ns.VirtuosoViews[cmd] or cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
+    p.page=ns.EncoreViews[cmd] or ns.MaestroViews[cmd] or ns.VirtuosoViews[cmd] or cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
     p.notice,p.preview,p.draft=nil,nil,nil
     if p.page=="shareView" then p.box:SetText(cmd=="export" and ns.ExportSettings() or code or "") end
     p:Show()

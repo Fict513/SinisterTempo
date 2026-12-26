@@ -51,17 +51,20 @@ function ns.MaestroCommand(cmd,arg)
         local side=arg=="right" and 1 or -1
         db.side=side==1 and "left" or "right"
         ns.Command("hud compact")
-        ns.SetPosition(220*side,-90)
+        local half=UIParent and UIParent.GetWidth and UIParent:GetWidth()
+        local x=type(half)=="number" and math.max(60,math.min(220,math.floor(half*.5-220))) or 220
+        ns.SetPosition(x*side,-90)
     elseif cmd=="pathfinder" and arg~="" then
         if arg=="off" then db.route=nil
         elseif arg=="clear" then db.route,db.routes,m.seen=nil,{},{}
         elseif #arg<=16 and arg:match("^[a-z0-9][a-z0-9%-_]*$") then db.route=arg
         else return print("/stempo pathfinder north   /   off   /   clear") end
+        ns.JourneySelect(arg=="clear")
         m.pathPage=1
     elseif cmd=="armory" and arg~="" then
         if arg~="on" and arg~="off" then return print("/stempo armory on|off") end
         db.hover=arg=="on"
-        if db.hover then ns.EnableArmory() else m.armory=nil end
+        if db.hover then ns.EnableArmory() else ns.ResetOutfit() end
     elseif cmd=="composer" and arg=="reset" then ns.NewMix()
     elseif arg~="" and arg~="status" then return print("/stempo "..cmd) end
     ns.OpenStudio(cmd)
@@ -83,7 +86,7 @@ function ns.MaestroPages(pages)
             text(p,x+139,y,182,hints[j],"muted",13,45)
         end
         button(p,"bossList",357,402,130,"Commander","encounters",false,nil,nil,45)
-        text(p,496,402,182,"100 encounter profiles","muted",13,45)
+        text(p,496,402,182,"150 encounter profiles","muted",13,45)
     end
     function pages.playbookView(p)
         local m,t=ns.maestro,ns.PlaybookSummary()
@@ -169,9 +172,9 @@ function ns.MaestroPages(pages)
             text(p,324,y,202,fmt("%+.2f DPS    %+.2fs",r.dps,r.time),"muted",13)
             text(p,515,y,166,good and "Test first" or r.clear and "Compare" or "Check risk",good and "green" or "muted",13,24,"RIGHT")
         end
-        text(p,24,371,652,"Check talent prerequisites manually. Tooltip estimates hold stats fixed. Swing rate changes poison opportunities, not the chance per swing.","muted",13,43)
+        text(p,24,371,652,"Check talent prerequisites manually. Only readable stats count. Swing rate changes poison opportunities, not the chance per swing.","muted",13,43)
         footer(p,{{"tipToggle","Tooltips   "..toggle(on),"armory "..(on and "off" or "on"),on},
-            {"aBuild","Composer","composer"},{"aCoat","Poisons","upgrades poisons"},{"aGear","Manual gear","upgrades gear"}})
+            {"aOutfit","Loadout","loadout"},{"aBuild","Composer","composer"},{"aCoat","Poisons","upgrades poisons"},{"aGear","Manual gear","upgrades gear"}})
     end
     function pages.rehearsalView(p)
         local m=ns.maestro
@@ -201,7 +204,7 @@ function ns.MaestroPages(pages)
             sample and "Sample ready for comparison" or "No model for this event"),"muted",14,35)
         footer(p,{{"fightNext","Next fight",function() ns.RehearsalFrame(m.fight%#ns.virtuoso.fights+1,1) ns.RefreshStudio() end},
             {"backCue","Previous",pick("index",m.index-1)},{"nextCue","Next",pick("index",m.index+1)},
-            {"fork",sample and "Compare event" or "Composer",function() if sample then ns.NewMix(sample,"Replay at "..fmt("%.1fs",r.at)) end ns.OpenStudio("composer") end}})
+            {"alternative","What if","whatif"},{"fork",sample and "Compare event" or "Composer",function() if sample then ns.NewMix(sample,"Replay at "..fmt("%.1fs",r.at)) end ns.OpenStudio("composer") end}})
     end
     function pages.composerView(p)
         local m,a,b,err=ns.MixResults()
@@ -215,8 +218,8 @@ function ns.MaestroPages(pages)
             button(p,"side"..side,x+9,165,74,"Edit "..side:upper(),change(side),m.side==side,nil,nil,28)
             text(p,x+94,165,224,t.strategy.."    /    "..t.threshold.." CP","gold",14,28)
             if v and not err then
-                text(p,x+11,197,306,fmt("%.1f DPS     %.2fs     %.0f%% risk",v.dps,v.seconds,v.risk*100),"white",15)
-                text(p,x+11,221,306,fmt("%.0f%% clear   /   %.0f Energy   /   %.0f taken",v.clear*100,v.energy,v.taken),"muted",13)
+                text(p,x+11,197,306,fmt("%.1f DPS    %.2fs    %s",v.dps,v.seconds,v.riskKnown and fmt("%.0f%% risk",v.risk*100) or "Risk unavailable"),"white",15)
+                text(p,x+11,221,306,fmt("%.0f%% clear   /   %.0f Energy   /   %s",v.clear*100,v.energy,v.riskKnown and fmt("%.0f taken",v.taken) or "Damage ?"),"muted",13)
                 for n=1,min(#v.steps,10) do
                     local key=v.steps[n]
                     local icon=ns.book.icons[key]
@@ -240,7 +243,7 @@ function ns.MaestroPages(pages)
         end
         for n,field in ipairs(list) do button(p,"mix"..field[1],24+(n-1)%4*166,323+math.floor((n-1)/4)*42,158,field[2],change(field[1])) end
         footer(p,{{"mixPage",({"Gear >","Talents >","Strategy >"})[m.page],change("page")},{"mixReset","Reload Lab","composer reset"},
-            {"mixReplay","Replay","rehearsal"},{"mixBook","Playbook","playbook"}})
+            {"mixReplay","Replay","rehearsal"},{"mixBatch","Batch","batch"},{"mixBook","Playbook","playbook"}})
     end
     function pages.editorView(p)
         local db=ns.maestro.db
@@ -260,7 +263,7 @@ function ns.MaestroPages(pages)
             {"silent","Audio   "..toggle(db.audio),"audio "..(db.audio and "off" or "on"),db.audio}})
     end
     function pages.onboardingView(p)
-        pageHeader(p,8,"Sinister Tempo   /   13.0")
+        pageHeader(p,8,"Sinister Tempo   /   14.0")
         card(p,24,159,657,76,"01    /    "..tr[8],tr[12],"point")
         button(p,"levelSwords",24,245,211,"Leveling   /   Strike",action("start level swords xp"))
         button(p,"levelDaggers",247,245,211,"Leveling   /   Dagger",action("start level dagger xp"))

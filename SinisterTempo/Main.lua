@@ -447,9 +447,9 @@ local function update()
     local decidedAt=GetTime()
     if s.valid and s.known and s.usable and s.low then s.snapshotBuilder=ns.Builder(s) end
     ns.PrepareOptimizer(s,not freshChoice and displayed,not freshChoice and lastKey,decidedAt)
-    ns.MomentumContext(s,decidedAt)
-    s.memoPlan=not s.short and s.known.slice and not s.model
-    if s.memoPlan then s.planThreshold=ns.FinishAt(s) end
+    if s.model or s.targetHP or s.holdBurst then ns.MomentumContext(s,decidedAt) end
+    if s.swingDelay then ns.PulseSwing(s) end
+    if not s.short and s.known.slice and not s.model then s.memoPlan,s.planThreshold=true,ns.FinishAt(s) end
     local key, reason, detail = ns.Choose(s)
     if s.model then key,reason,detail=ns.RefineChoice(s,key,reason,detail) end
     key,reason,detail=ns.Coordinate(s,key,reason,detail,decidedAt)
@@ -466,6 +466,7 @@ local function update()
         key,reason,detail=ns.Guide(s),"CONFIRM",nil
     end
     key,reason,detail=ns.ConfirmAction(s,key,reason,detail,decidedAt)
+    if ns.db.playbook and ns.db.playbook.encore and ns.EncoreChoice then key,reason,detail=ns.EncoreChoice(s,key,reason,detail,decidedAt) end
     if reason=="SWITCH" then
         if lastReason=="SWITCH" and previousSwitch~=s.switchUnit then ns.RecapNewSwitch() end
         s.castEnd,s.castLeft=s.switchEnd,s.switchLeft
@@ -511,9 +512,11 @@ local function update()
     -- Re-entry margins decide a close choice once. Schedule the selected
     -- action and explain its timing using the observed costs and rate.
     if not s.short and s.known.slice then
-        if s.spendBuffer or s.renewBuffer or s.cooldownBuffer or s.previousRegen or s.waitBuffer or s.routeRegen then s.memoPlan=nil end
-        s.spendBuffer,s.renewBuffer,s.cooldownBuffer=nil,nil,nil
-        s.previousRegen,s.waitBuffer,s.routeRegen=nil,nil,nil
+        if s.spendBuffer or s.renewBuffer or s.cooldownBuffer or s.previousRegen or s.waitBuffer or s.routeRegen then
+            s.memoPlan=nil
+            s.spendBuffer,s.renewBuffer,s.cooldownBuffer=nil,nil,nil
+            s.previousRegen,s.waitBuffer,s.routeRegen=nil,nil,nil
+        end
     end
     schedule(s, key, reason, detail)
     s.memoPlan,s.planThreshold=nil,nil
@@ -528,12 +531,13 @@ local function update()
     ns.MomentumResult(s)
     ns.ReadDecision(s,key,reason,detail)
     ns.ApexDecision(s,key,reason,decidedAt)
+    if s.groupCast or s.threatWarning or s.mechanic or s.extraRisk then ns.CommanderCue(s,decidedAt) end
     ns.ScoreDecision(s,key,reason,decidedAt)
     if ns.TrialDecision then ns.TrialDecision(s,key,reason,decidedAt) end
     if ns.PlaybookDecision then ns.PlaybookDecision(s,key,reason,decidedAt) end
     ns.MaestroDecision(s,key,reason,decidedAt)
     ns.CountForecast(s)
-    ns.WatchDecision(s,key,reason,decidedAt)
+    if s.plan or s.pooling then ns.WatchDecision(s,key,reason,decidedAt) end
     ns.ObserveCue(s,reason,key,decidedAt)
     ns.RecapObserve(s, reason, key, detail)
     ns.Render(s, key, reason, threshold)
@@ -559,6 +563,7 @@ end
 function ns.SettingsChanged(key)
     ns.InvalidateScore()
     ns.ApexHide()
+    if key=="enabled" then ns.JourneySelect() end
     if key=="enabled" and not ns.db.enabled then ns.ResetApex() end
     if not key or key=="enabled" or key=="goal" or key=="threshold" or key=="dagger" or key=="adaptive" then
         ns.ResetShadow()
@@ -1099,6 +1104,7 @@ local function start()
     if ns.InitMinimap then ns.InitMinimap() end
     started = true
     for event in pairs(bookEvents) do events:RegisterEvent(event) end
+    for _,event in ipairs({"PLAYER_STARTED_MOVING","PLAYER_STOPPED_MOVING","PLAYER_LOGOUT"}) do pcall(events.RegisterEvent,events,event) end
     for event in pairs(bindingEvents) do events:RegisterEvent(event) end
     for _, event in ipairs(common) do events:RegisterEvent(event) end
     if UnitXP and UnitXPMax then events:RegisterEvent("PLAYER_XP_UPDATE") end
@@ -1144,6 +1150,9 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         return
     end
     if started then
+        ns.JourneyEvent(event)
+        if event=="PLAYER_STARTED_MOVING" or event=="PLAYER_STOPPED_MOVING" or event=="PLAYER_LOGOUT" then return end
+        ns.PulseEvent(event)
         if ns.MomentumEvent(event,arg,second) and displayed and displayed.model then queue() end
         if event=="PLAYER_SWING" then return end
         if event=="UNIT_THREAT_SITUATION_UPDATE" then

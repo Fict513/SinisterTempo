@@ -1,0 +1,30 @@
+local w=dofile("tests/encore140client.lua")()
+local ns=w.ns
+assert(not ns.db.playbook and not ns.EncoreSummary().enabled)
+w.command("encore on")
+assert(ns.EncoreSummary().enabled and ns.EncoreSummary().learning)
+w.kill()
+ns.InitPlaybook()
+assert(ns.EncoreSummary().enabled and ns.PlaybookSummary().stored==1)
+w.begin()
+w.command("encore reset")
+assert(ns.EncoreSummary().enabled)
+w.finish()
+w.command("encore off")
+assert(not ns.EncoreSummary().enabled and ns.EncoreSummary().learning)
+w.command("encore on")
+w.command("playbook off")
+assert(not ns.EncoreSummary().enabled and not ns.EncoreSummary().learning)
+w.command("playbook on")
+assert(not ns.EncoreSummary().enabled and ns.PlaybookSummary().stored==1)
+for _,consent in ipairs({"true",1,{}}) do
+    ns.db.playbook.encore=consent
+    ns.InitPlaybook()
+    assert(not ns.EncoreSummary().enabled)
+end
+ns.db.playbook.encore=nil
+ns.InitPlaybook()
+assert(not ns.EncoreSummary().enabled and ns.PlaybookSummary().stored==1)
+w.command("encore reset")
+assert(not ns.db.playbook and ns.EncoreSummary().changes==0)
+print("Encore consent, legacy migration, pause, opt-out and reset passed.")

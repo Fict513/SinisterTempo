@@ -104,15 +104,17 @@ local function momentum(h,s,side,factor,parent)
     if not danger and s.cp then label=label..("    %d CP"):format(s.cp) end
     h.badge:SetText(label)
     h.badge:SetTextColor(1,danger and .49 or .82,danger and .32 or .64)
-    if h.layoutScale~=factor or h.layoutSide~=side then
+    local v=ns.db.stage
+    if h.layoutScale~=factor or h.layoutSide~=side or h.stage~=v then
+        h.stage=v
         h.layoutSide,h.layoutScale=side,factor
         h.badge:ClearAllPoints()
-        h.badge:SetPoint(near,parent,far,side*30*factor,53*factor)
+        h.badge:SetPoint(near,parent,far,side*30*factor+v.badgeX,53*factor+v.badgeY)
         h.badge:SetFont(STANDARD_TEXT_FONT,math.floor(12*factor+.5),"OUTLINE")
         h.width=math.floor(161*factor)
         h.track:ClearAllPoints()
         h.track:SetSize(h.width,4*factor)
-        h.track:SetPoint(near,parent,far,side*30*factor,39*factor)
+        h.track:SetPoint(near,parent,far,side*30*factor+v.barX,39*factor+v.barY)
         h.pulse:ClearAllPoints()
         h.pulse:SetPoint("LEFT",h.track,"LEFT",0,0)
         h.pulse:SetHeight(4*factor)
@@ -146,17 +148,21 @@ function ns.ShowInstinct(parent,s)
     local settings=ns.db.maestro
     local side=settings and (settings.side=="left" and -1 or settings.side=="right" and 1) or ns.db.x>0 and -1 or 1
     local near,far=side==1 and "LEFT" or "RIGHT",side==1 and "RIGHT" or "LEFT"
-    if hud.scale~=factor or hud.side~=side or hud.size~=ns.db.size then
+    local v=ns.db.stage
+    if hud.scale~=factor or hud.side~=side or hud.size~=ns.db.size or hud.queueStage~=v then
+        hud.queueStage=v
         hud.scale,hud.side,hud.size=factor,side,ns.db.size
-        local size=math.max(28,math.floor(ns.db.size*.58))*factor
+        local size=math.max(24,math.floor(ns.db.size*(v.compact and .47 or .58)))*factor
         hud.note:ClearAllPoints()
-        hud.note:SetPoint(near,parent,far,side*24*factor,0)
+        hud.note:SetPoint(near,parent,far,side*24*factor+v.noteX,v.noteY)
         hud.note:SetFont(STANDARD_TEXT_FONT,math.floor(13*factor+.5),"OUTLINE")
         for i=1,2 do
             local t=hud[i]
             t.tile:SetSize(size,size)
             t.tile:ClearAllPoints()
-            t.tile:SetPoint(near,parent,far,side*(37*factor+(i-1)*math.max(84*factor,size+12)),3*factor)
+            local dx=v.vertical and 0 or (i-1)*math.max((v.compact and 70 or 84)*factor,size+12)
+            local dy=v.vertical and (i-1)*(size+23*factor) or 0
+            t.tile:SetPoint(near,parent,far,side*(37*factor+dx)+v.queueX,3*factor-dy+v.queueY)
             t.label:SetFont(STANDARD_TEXT_FONT,math.floor(11*factor+.5),"OUTLINE")
         end
     end
@@ -177,6 +183,7 @@ function ns.ShowInstinct(parent,s)
         local t=hud[i]
         local k=i<=count and p and p.steps[i+1]
         if k and s.known[k] and ns.book.icons[k] then
+            ns.StageMotion(t.tile,t.texture~=ns.book.icons[k])
             if t.texture~=ns.book.icons[k] then t.texture=ns.book.icons[k] t.icon:SetTexture(t.texture) end
             local time=(p.timedCount or 1)>=i+1 and p.times and p.times[i+1]
             local cost=s.model[k.."Cost"] or (s.cost and s.cost[k])

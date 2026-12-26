@@ -39,7 +39,7 @@ function ns.InitVirtuoso(clear)
         pooled=0,delayed=0,early=0}
     ns.virtuoso=v
     db.keepTiming=db.keepTiming==true
-    if db.vTheme~="ember" and db.vTheme~="accessible" and db.vTheme~="frost" then db.vTheme="classic" end
+    if db.vTheme~="ember" and db.vTheme~="accessible" and db.vTheme~="frost" and db.vTheme~="jade" and db.vTheme~="orchid" then db.vTheme="classic" end
     local t=db.vTiming
     db.vTiming=nil
     if not clear and db.keepTiming and db.adaptive and type(t)=="table" and type(t.gear)=="string"
@@ -222,12 +222,12 @@ end
 
 function ns.VirtuosoFight(f)
     if not v or not f or not f.rows or #f.rows==0 then return end
-    -- Keep only compact cue data for older fights, never the model or target ID.
+    -- Keep anonymous immutable model references. Never keep the target ID.
     local row={rows={},dt=f.elapsed,lost=f.lost or 0,casts=0,matches=0,pooled=0,over=0,wait=0}
     for i,r in ipairs(f.rows) do
         local stop=f.rows[i+1] and f.rows[i+1].at or f.elapsed
         local duration=max(0,stop-r.at)
-        row.rows[i]={key=r.key,actual=r.actual,energy=r.energy,cp=r.cp,at=r.at,reason=r.reason,delay=r.delay,span=duration}
+        row.rows[i]={key=r.key,actual=r.actual,energy=r.energy,cp=r.cp,at=r.at,reason=r.reason,delay=r.delay,span=duration,model=r.model}
         if r.actual then
             row.casts=row.casts+1
             if r.actual==r.key then row.matches=row.matches+1 end
@@ -237,7 +237,7 @@ function ns.VirtuosoFight(f)
         elseif r.reason=="WAIT" then row.wait=row.wait+duration end
     end
     ns.MaestroFight(f)
-    push(v.fights,row,6)
+    push(v.fights,row,20)
     v.index,v.pair=1,1
 end
 function ns.VirtuosoEvent(event)

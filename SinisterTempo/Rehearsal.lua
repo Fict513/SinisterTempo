@@ -20,11 +20,12 @@ local function normalize(t)
     t.upgrade,t.first=nil,nil
     return t
 end
+function ns.NormalizeMix(t) return normalize(copy(t)) end
 function ns.NewMix(sample,source)
     if InCombatLockdown() then return end
     if not sample then sample,source=ns.LabSource() end
     local i=normalize(copy(sample))
-    local m={a=i,b=copy(i),source=source or "Replay",side="b",page=1}
+    local m={a=i,b=copy(i),origin=copy(i),source=source or "Replay",side="b",page=1}
     ns.maestro.mix=m
     return m
 end
@@ -92,7 +93,7 @@ function ns.RankTests()
             if result and result.upgrade then
                 local u=result.upgrade
                 list[#list+1]={name=name,rank=rank+1,dps=u.deltaDps,time=u.deltaSeconds,
-                    clear=u.clear>=result.base.clear and u.risk<=result.base.risk}
+                    clear=u.riskKnown and u.clear>=result.base.clear and u.risk<=result.base.risk}
             end
         end
     end
@@ -114,6 +115,6 @@ function ns.RehearsalFrame(fight,index)
     local a=ns.apex.last
     local source=m.fight==1 and a and a.rows[m.index]
     local row=f.rows[m.index]
-    local sample=source and source.key==row.key and source.at==row.at and source.model
+    local sample=row.model or source and source.key==row.key and source.at==row.at and source.model
     return f,row,sample
 end

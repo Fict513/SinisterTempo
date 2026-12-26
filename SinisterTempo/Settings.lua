@@ -234,6 +234,12 @@ function ns.RegisterOptions()
         end
         for i=2,#section do control(owner,section[i]) end
     end
+    if ns.EncoreCommand then
+        local opt=Settings.RegisterProxySetting(category,addonName.."_encore","boolean","Encore personal tie-breaks",false,
+            function() return ns.db.playbook and ns.db.playbook.encore==true or false end,
+            function(value) if not InCombatLockdown() then ns.EncoreCommand(value and "on" or "off") end end)
+        Settings.CreateCheckbox(category,opt,"Enables Playbook recording. Disabling keeps recording. Use /stempo playbook off to stop.")
+    end
     Settings.RegisterAddOnCategory(category)
 end
 
@@ -286,6 +292,7 @@ local function help()
     say("Default   /stempo strategy balanced/cleave/finish")
     say("Overrides   /stempo strategy boss/pack/level balanced/cleave/finish/inherit")
     say("Leveling   /stempo leveling auto/direct   Cooldowns   /stempo hold burst/on/off")
+    say("Encore   /stempo encore   evidence   calibration   itinerary   loadout   whatif   batch   stage   commander")
     say("Maestro   /stempo maestro   playbook   validation   pathfinder   armory   rehearsal   composer   editor")
     say("Virtuoso   /stempo virtuoso   trials help   timeline   upgrades   efficiency   accuracy   recovery   encounters   theme")
     say(L.visualHelp)
@@ -331,6 +338,15 @@ local function slash(input)
     local key, value
     if (cmd=="panel" or cmd=="ui") and ns.OpenPanel then
         if not blocked(cmd) then ns.OpenPanel(arg~="" and arg or nil) end
+        return
+    elseif cmd=="encore" then
+        if not blocked(cmd) then
+            if arg=="" and ns.EncoreViews then ns.OpenStudio("encore")
+            elseif ns.EncoreCommand then ns.EncoreCommand(arg) end
+        end
+        return
+    elseif ns.EncoreViews and ns.EncoreViews[cmd] then
+        if not blocked(cmd) then ns.ConcertCommand(cmd,arg) end
         return
     elseif cmd=="playbook" then
         if not blocked(cmd) and ns.PlaybookCommand then

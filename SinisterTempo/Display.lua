@@ -40,6 +40,8 @@ alternative.PREPARE=alternative.WAIT
 alternative.HEAL={0.4,1,1}
 alternative.SAVING={0.57,0.83,1}
 local themes={
+    jade={BUILD={.39,.96,.76},SPEND={1,.89,.48},REFRESH={.4,.78,1},BURST={1,.71,.39},ENERGY={.46,1,.8}},
+    orchid={BUILD={.8,.64,1},SPEND={1,.58,.77},REFRESH={.66,.86,1},BURST={1,.84,.61},ENERGY={.82,.74,1}},
     frost={BUILD={.53,.89,1},SPEND={.88,.77,1},REFRESH={.45,1,.92},BURST={.98,.98,1},ENERGY={.53,.81,1}},
     ember={BUILD={1,.7,.37},SPEND={1,.47,.26},REFRESH={1,.89,.58},BURST={1,.98,.85},ENERGY={1,.78,.51}},
     accessible={BUILD={.42,.86,1},SPEND={1,.78,.12},REFRESH={1,1,1},HEAL={1,.95,.27},SAVING={.75,.64,1},

@@ -122,8 +122,8 @@ local function setup(words)
     a.options,a.source=i,label
     if r.upgrade then
         local u=r.upgrade
-        print(fmt("Candidate   %+.1f model DPS   %+.2fs   %+.1f risk points   %.0f poison damage",
-            u.deltaDps,u.deltaSeconds,u.deltaRisk*100,u.poisonDamage))
+        print(fmt("Candidate   %+.1f model DPS   %+.2fs   %s   %.0f poison damage",
+            u.deltaDps,u.deltaSeconds,u.riskKnown and fmt("%+.1f risk points",u.deltaRisk*100) or "Risk unavailable",u.poisonDamage))
         print(r.best==u and "Try the candidate on comparable pulls." or "No clear reason here to replace your setup.")
     end
     return true
@@ -334,9 +334,9 @@ function ns.ApexPages(pages,tile)
         for j,v in ipairs(r.rows) do
             local y=201+26*(j-1)
             if j%2==1 then rect(p,24,y,657,25,"dark") end
-            row(y,{describe(v),line(v.first),fmt("%.1f",v.dps),fmt("%.1fs",v.seconds),pct(v.clear),pct(v.risk)},r.best==v and "green" or "white")
+            row(y,{describe(v),line(v.first),fmt("%.1f",v.dps),fmt("%.1fs",v.seconds),pct(v.clear),v.riskKnown and pct(v.risk) or "Unknown"},r.best==v and "green" or "white")
         end
-        text(p,24,338,656,"Model pick   "..describe(r.best).."     ·     "..fmt("%.0f poison damage    %.0f damage taken",r.best.poisonDamage,r.best.taken),"gold",14)
+        text(p,24,338,656,"Model pick   "..describe(r.best).."     ·     "..(r.best.riskKnown and fmt("%.0f poison damage    %.0f damage taken",r.best.poisonDamage,r.best.taken) or "Risk unavailable"),"gold",14)
         text(p,24,369,656,"Estimates only. Unknown values use assumptions. Use /stempo lab help for weapons, talents, poisons and opening moves.","muted",13,42)
         nav(p,"pack","Enemies  "..(i.pack or 1),1,"lab pack "..((i.pack or 1)%4+1))
         nav(p,"pulls","Pulls  "..(i.pulls or 1),2,"lab pulls "..((i.pulls or 1)%5+1))

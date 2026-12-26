@@ -29,6 +29,10 @@ function ns.InitMaestro(reset)
     end
     m={seen={},scores={},enemies={},late=0,waste=0,holds=0,changes=0,repeats=0,checks={},db=db}
     ns.db.maestro,ns.maestro=db,m
+    if ns.InitJourney then ns.InitJourney(reset) end
+    if ns.ResetOutfit then ns.ResetOutfit() end
+    if ns.InitStage then ns.InitStage(reset) end
+    if ns.ResetPulse then ns.ResetPulse() end
     if db.hover and ns.EnableArmory then ns.EnableArmory() end
 end
 function ns.MaestroForecast(enemy,predicted,actual)
@@ -61,10 +65,15 @@ function ns.MaestroRoute(r,gap,rest)
     if not level or level~=tonumber(r.level) then return end
     local row={name=r.route,key=r.key,level=level,xp=r.xp,dt=r.dt,gap=gap,rest=rest,n=1,visits=1}
     if not valid(row) then return end
+    if ns.JourneyPair then ns.JourneyPair(r,r.dt+gap) end
     local list=m.db.routes
     for i,a in ipairs(list) do
         if a.key==row.key and a.name==row.name and a.level==row.level then
             table.remove(list,i)
+            if a.n>=1000 then
+                a.n,a.visits=500,math.max(1,math.floor(a.visits*.5))
+                for _,k in ipairs({"xp","dt","gap","rest"}) do a[k]=a[k]*.5 end
+            end
             if a.n<1000 then
                 row.n,row.visits=a.n+1,a.visits+(m.seen[a] and 0 or 1)
                 for _,k in ipairs({"xp","dt","gap","rest"}) do row[k]=row[k]+a[k] end
@@ -108,6 +117,8 @@ function ns.MaestroEvent(event)
     if not m then return end
     if event=="PLAYER_EQUIPMENT_CHANGED" or event=="PLAYER_LEVEL_UP" or event=="TRAIT_CONFIG_UPDATED" or event=="PLAYER_SPECIALIZATION_CHANGED" or event=="CHARACTER_POINTS_CHANGED"
         or event=="PLAYER_TALENT_UPDATE" or event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_ENTERING_WORLD" then
+        if ns.ResetOutfit then ns.ResetOutfit() end
+        m.batch,m.combination,m.lastCast=nil,nil,nil
         m.armory,m.mix,m.scores,m.enemies,m.latest,m.selected=nil,nil,{},{},nil,nil
         if event=="PLAYER_EQUIPMENT_CHANGED" then m.checks.gear=true end
     end
@@ -119,7 +130,7 @@ local sounds={interrupt="Snap",risk="Impact",finish="Tap"}
 function ns.MaestroSound(kind,now)
     if not m or not m.db.audio or not PlaySoundFile or m.sound==kind then return end
     m.sound=kind
-    if sounds[kind] and now>=(m.quiet or 0) then
+    if sounds[kind] and (not ns.db.stage or ns.db.stage[kind]) and now>=(m.quiet or 0) then
         m.quiet=now+1.25
         pcall(PlaySoundFile,"Interface\\AddOns\\SinisterTempo\\Media\\"..sounds[kind]..".ogg","SFX")
     end

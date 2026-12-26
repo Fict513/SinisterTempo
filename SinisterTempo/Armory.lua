@@ -49,7 +49,7 @@ local function clone(t)
 end
 -- Hold all nonweapon stats constant. Scale the residual (attack power) by
 -- weapon speed. Off-hand basis assumes the standard half-damage penalty.
-local function forSlot(i,slot,damage,speed,old,oldSpeed,sub)
+local function forSlot(i,slot,damage,speed,old,oldSpeed,sub,extra,id)
     local main=slot==16
     local hit=main and i.main or i.off
     local delay=main and i.speed or i.offSpeed
@@ -67,6 +67,7 @@ local function forSlot(i,slot,damage,speed,old,oldSpeed,sub)
         nextItem.backstab=(i.backstab or 1.75*i.main)+1.5*change
         nextItem.dagger=i.dagger and sub==15 or false
     else nextItem.off,nextItem.offSpeed=hit+change,delay*speed/oldSpeed end
+    ns.AddOutfitStats(nextItem,extra)
     local base,alt=ns.LabRun(item),ns.LabRun(nextItem)
     if not base or not alt then return end
     local seconds=base.clear>.999 and alt.clear>.999 and alt.seconds-base.seconds or nil
@@ -79,9 +80,10 @@ local function forSlot(i,slot,damage,speed,old,oldSpeed,sub)
     -- Normalized Instant Poison opportunity from unmodified swings alone.
     -- Keep it separate from the weapon DPS result and any real coating.
     local rate=60*(oldSpeed/speed-1)/delay
-    return {slot=main and "Main hand" or "Off hand",dps=delta,base=base.dps,strike=main and change or 0,
-        seconds=seconds,rate=rate,instant=rate*(1-(i.avoid or .08))*.20,confidence=seconds and "Estimate" or "Limited",
-        significant=abs(delta)>math.max(1,.02*base.dps)}
+    ns.RecordPiece(slot,id,extra,change,main and nextItem.speed or nextItem.offSpeed,sub)
+    return {stats=extra,slot=main and "Main hand" or "Off hand",dps=delta,base=base.dps,strike=(nextItem.strike or 1.2*nextItem.main)-(i.strike or 1.2*i.main),
+        seconds=seconds,rate=rate,instant=rate*(1-(i.avoid or .08))*.20,confidence=extra and extra.partial and "Partial" or seconds and "Estimate" or "Limited",
+        significant=not (extra and extra.partial) and abs(delta)>math.max(1,.02*base.dps)}
 end
 local function compare(link,data)
     if not ns.db.maestro.hover or InCombatLockdown() or not ns.db.enabled or not public(link) or type(link)~="string"
@@ -97,7 +99,7 @@ local function compare(link,data)
     if not damage then return end
     local m=ns.maestro
     local old=m.armory
-    if old and old.sample==i and old.id==id and old.damage==damage and old.speed==speed and GetTime()-old.at<3 then return old end
+    if old and old.sample==i and old.link==link and old.id==id and old.damage==damage and old.speed==speed and GetTime()-old.at<3 then return old end
     local best
     for slot=16,17 do
         local equipped=slot==16 and mh or oh
@@ -105,12 +107,13 @@ local function compare(link,data)
             local current=C_TooltipInfo.GetInventoryItem("player",slot)
             local value,delay=stats(current)
             if value then
-                local h=forSlot(i,slot,damage,speed,value,delay,sub)
+                local h=forSlot(i,slot,damage,speed,value,delay,sub,ns.OutfitDelta(link,slot),id)
                 if h and (not best or h.dps>best.dps) then best=h end
             end
         end
     end
     if best then
+        best.link=link
         best.sample,best.id,best.damage,best.speed,best.at=i,id,damage,speed,GetTime()
         best.verdict=best.significant and (best.dps>0 and "Test "..best.slot:lower() or "Keep equipped") or "Too close to call"
         m.armory=best
@@ -131,11 +134,18 @@ local function draw(t,data)
     if not public(link) or type(link)~="string" then return end
     if not data and C_TooltipInfo and C_TooltipInfo.GetHyperlink then data=C_TooltipInfo.GetHyperlink(link) end
     local r=compare(link,data)
-    if not r then return end
+    if not r then
+        if ns.db.enabled and #link<=1024 and C_Item and C_Item.GetItemInfoInstant then ns.OutfitArmor(t,link) end
+        return
+    end
     t:AddLine("Sinister Tempo   /   "..r.verdict,1,.79,.36)
     t:AddLine(fmt("%s   %+.1f DPS   %+.1f Strike",r.slot,r.dps,r.strike),.83,.85,1)
     t:AddLine(fmt("%s   ~%+.1f Instant procs/min",r.seconds and fmt("%+.2fs to kill",r.seconds) or "Kill time unknown",r.instant),.83,.85,1)
-    t:AddLine(r.confidence.."   /   Weapon only, fixed stats, Instant example",.68,.69,.83)
+    local d=r.stats
+    if d then
+        t:AddLine(fmt("Agi %+.0f   Str %+.0f   AP %+.0f   Hit %+.0f   Crit %+.0f",d.agi,d.str,d.ap,d.hit,d.crit),.84,.86,1)
+        t:AddLine(r.confidence.."   /   Instant example   /   /stempo loadout",.68,.69,.83)
+    else t:AddLine(r.confidence.."   /   Weapon only, fixed stats, Instant example",.68,.69,.83) end
 end
 local function handler(...)
     if busy or not ns.db or not ns.db.maestro or not ns.db.maestro.hover then return end

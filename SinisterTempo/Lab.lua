@@ -36,6 +36,7 @@ local function prepare(i,base)
     local c={known={},talents={},evis={},cooldowns={},cooldownDurations={}}
     -- Gear comparisons reuse exactly the same encounter and starting state.
     local context=base or i
+    c.riskKnown=(base and base.riskKnown or not base and i.incoming~=nil and (i.playerHP~=nil or i.incoming==0)) or false
     local problem
     local function field(name,value,lo,hi,whole)
         if valid(value,lo,hi,whole) then return value end
@@ -137,6 +138,8 @@ end
 -- per whole unit. Crit and white hits use their means throughout. This is
 -- a bounded sensitivity comparison, not a measured distribution of deaths.
 local function replay(c,strategy,forced,a,b)
+    -- Keep modeled damage totals, but never infer player death from target HP.
+    local playerHP=c.riskKnown and c.playerHP or math.huge
     local aggressive,safe=strategy=="aggressive",strategy=="survival"
     local threshold=max(1,min(5,c.threshold+(aggressive and 1 or safe and -1 or 0)))
     local defendAt=aggressive and 3 or 8
@@ -162,7 +165,7 @@ local function replay(c,strategy,forced,a,b)
     local function choose()
         if r.actions==0 and forced then return forced end
         local pressure=c.incoming*enemies
-        local life=pressure>0 and (c.playerHP-r.taken)/pressure or math.huge
+        local life=pressure>0 and (playerHP-r.taken)/pressure or math.huge
         if active("evasion") and pressure>0 and (safe or life<=defendAt+eps) then
             return "evasion"
         end
@@ -325,7 +328,7 @@ local function replay(c,strategy,forced,a,b)
                     if charges>0 then due=min(due,dotAt) end
                     for _,t in pairs(cd) do if t>now+eps then due=min(due,t) end end
                     if pressure>0 then
-                        local death=now+(c.playerHP-r.taken)/pressure
+                        local death=now+(playerHP-r.taken)/pressure
                         -- Crossing the defensive threshold can interrupt
                         -- an Energy wait, even between weapon swings.
                         if active("evasion") and death-defendAt>now+eps then
@@ -343,8 +346,8 @@ local function replay(c,strategy,forced,a,b)
                     if offLeft then offLeft=offLeft-dt*haste end
                 end
                 energy=min(c.maximum,energy+income*dt)
-                now,r.taken=due,min(c.playerHP,r.taken+pressure*dt)
-                if r.risk==1 then r.taken=c.playerHP break end
+                now,r.taken=due,min(playerHP,r.taken+pressure*dt)
+                if r.risk==1 then r.taken=playerHP break end
             end
         end
         if event==eventLimit then return nil,"Simulation limit reached" end
@@ -365,7 +368,7 @@ local function run(c,strategy,forced,id)
         if (forced=="strike" or forced=="backstab") and c.cp==5 then return nil,"Points already full" end
         if (c.cooldowns[forced] or 0)>0 then return nil,"First move on cooldown" end
     end
-    local result={id=id,strategy=strategy,branches=0,deltaDps=0,deltaSeconds=0,deltaRisk=0}
+    local result={riskKnown=c.riskKnown,id=id,strategy=strategy,branches=0,deltaDps=0,deltaSeconds=0,deltaRisk=0}
     local weight,largest=0,0
     for _,k in ipairs(totals) do result[k]=0 end
     local outcomes={1}

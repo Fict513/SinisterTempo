@@ -1,5 +1,34 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 14.0.0 · Encore
+
+[Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v14.0.0/SinisterTempo-14.0.0-WoW-Forever.zip) · [Guide](https://github.com/Fict513/SinisterTempo/blob/v14.0.0/README.md) · [Dashboard preview](https://github.com/Fict513/SinisterTempo/blob/v14.0.0/Encore-preview.png) · [Replay preview](https://github.com/Fict513/SinisterTempo/blob/v14.0.0/Encore-tools.png)
+
+**Prerelease for WoW Forever, interface 16001.** Extract the addon ZIP under `_forever_\Interface\AddOns`. Start the client, log in on a Rogue and run `/stempo check`, then `/stempo encore`. Existing character settings carry over.
+
+**Personalized recommendations start off.** To allow an opening icon change, run `/stempo encore on`. This enables Playbook recording. Eligible solo Leveling pulls require 12 recent matches per builder, consistent evidence for the selected goal and projections within 2.5%. `/stempo encore off` disables changes. `/stempo playbook off` also stops recording. You choose your target, press each ability and equip items yourself.
+
+### Changes since 13.0
+
+- **13.1 Calibration** — Separate forecast agreement from manual follow-through. Show timing error, rapid reversals, CPU and memory. Mark missing risk data.
+- **13.2 Memory II** — Keep up to 512 clean pulls for 21 days with weekly weighting, setup separation, rejection reasons and sample counts.
+- **13.3 Precision II** — Combine per-ability response times and world latency. Track Energy and swing error, preserve interrupt and escape reserves, and flag point waste.
+- **13.4 Execution II** — Compare closing attacks, low swings, excess damage and Energy remaining before the next pull. Respect cooldown holds.
+- **13.5 Armory II** — Compare both weapons and armor together using readable stats. Carry the result into talent, poison and strategy tests.
+- **13.6 Pathfinder II** — Measure movement, combat, rest and death across visits. Suggest enemy levels from comparable XP results and fit a compact HUD beside Zygor.
+- **13.7 Commander II** — Cover 150 encounter IDs. Combine observed mechanics, adds, threat, defensive and backup interrupt cues.
+- **13.8 Combat Studio II** — Keep 20 session timelines, edit sampled events and compare alternative builds or opening actions across matched fights.
+- **13.9 Evolution II** — Position HUD elements independently. Choose queue geometry, themes, motion and sound categories. Share the visual layout with preview and confirmation.
+- **14.0 Encore** — Allow a separate opt-in personal choice between two closely projected, usable first builders under strong matched evidence. All actions remain manual.
+
+### Verification
+
+All 210 offline Lua suites passed on both the packaged and installed files, including 193,536 priority combinations. The public repository includes 82 standalone suites. The offline Lua 5.1 benchmark measured 33.33 µs per update on the package and 33.50 µs on the installed copy, each the median of three runs of 12,000 simulated updates. These timings include the simulated event loop and UI. They do not measure game FPS or combat gains. Previews use artificial data.
+
+Live verification remains open for client loading, timing, HUD placement, tooltips, encounter cues, saved data and combat outcomes.
+
+**ZIP SHA-256** `3FC7C4D7374CFDDA17061806DDE64EDAE5DA85CD426F95DA2EDD2CE6A1B89D4E`
+
 ## Sinister Tempo 13.0.0 · Maestro
 
 [Download the WoW Forever ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v13.0.0/SinisterTempo-13.0.0-WoW-Forever.zip) · [Player guide](https://github.com/Fict513/SinisterTempo/blob/v13.0.0/README.md) · [Studio preview](https://github.com/Fict513/SinisterTempo/blob/v13.0.0/Maestro-preview.png)

@@ -45,7 +45,7 @@ for i=1,15 do
     ns.VirtuosoFight({elapsed=12,rows={{key="strike",at=.1,energy=75,cp=1,reason="BUILD",actual="strike"},
         {key="evis",at=2,energy=40,cp=2,reason="SPEND",actual="strike"},{key="kick",at=4,reason="PREPARE"}}})
 end
-assert(#v.fights==6 and v.fights[1].matches==1 and v.fights[1].pooled==8)
+assert(#v.fights==15 and v.fights[1].matches==1 and v.fights[1].pooled==8)
 show("timeline 1","timelineView")
 click("cue2")
 assert(v.index==2)
@@ -55,8 +55,8 @@ assert(v.index==3 and v.pair==2)
 click("previous")
 assert(v.index==2)
 show("encounters","bossView")
-for i=1,16 do click("next") end
-assert(v.bossPage.page==15)
+for i=1,24 do click("next") end
+assert(v.bossPage.page==22)
 show("upgrades","arsenalView")
 for _,k in ipairs({"ench","poisons","ranks","gear"}) do click(k) end
 w.combat=true

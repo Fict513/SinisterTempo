@@ -62,7 +62,7 @@ function ns.TrackEnergy(s,now)
         local dt=r.last and now-r.last
         if dt and dt>=.2 and dt<=4 and gain==r.gain and abs(gain-s.regen*dt)<=max(.5,gain*.08)
             and (not r.period or abs(dt-r.period)<=min(.09,dt*.12)) then
-            if r.period and r.matches>=3 and ns.VirtuosoTick then ns.VirtuosoTick(dt-r.period) end
+            if r.period and r.matches>=3 and ns.VirtuosoTick then ns.VirtuosoTick(dt-r.period) ns.PulseClock("tick",dt-r.period) end
             -- Clip one delayed frame's influence once a pulse train is established.
             if r.period and r.matches>=3 then dt=max(r.period-.04,min(r.period+.04,dt)) end
             r.period=r.period and (.75*r.period+.25*dt) or dt
@@ -143,6 +143,7 @@ function ns.MeasureXP()
         else xp=nil end
     end
     xp=xp or {total=0,start=now}
+    if ns.JourneyXP then ns.JourneyXP(xp.reported and xp.total-xp.reported or 0,level) end
     if ns.ApexXP and xp.reported and xp.total>xp.reported then ns.ApexXP(xp.total-xp.reported,now) end
     xp.reported=xp.total
     xp.value,xp.cap,xp.level=value,cap,level

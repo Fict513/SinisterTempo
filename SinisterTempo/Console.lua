@@ -59,8 +59,8 @@ function ns.VirtuosoCommand(cmd,arg)
         if not data then if err then print(err) end return end
         v.compare=data
     elseif cmd=="theme" and arg~="" then
-        if arg~="classic" and arg~="ember" and arg~="frost" and arg~="accessible" then
-            return print("Choose classic, frost, ember or accessible.")
+        if arg~="classic" and arg~="ember" and arg~="frost" and arg~="jade" and arg~="orchid" and arg~="accessible" then
+            return print("Choose classic, frost, ember, jade, orchid or accessible.")
         end
         ns.db.vTheme=arg
         ns.SettingsChanged("vTheme")
@@ -152,7 +152,7 @@ function ns.VirtuosoPages(pages,tile)
             local delta=r.dps-d.rows[1].data.dps
             if math.abs(delta)<.05 then delta=0 end
             row(p,154+27*j,cols,{b.name,fmt("%.1f",r.dps),j==1 and "—" or fmt("%+.1f",delta),fmt("%.1fs",r.seconds),
-                fmt("%.0f",poisons and r.poisonDamage or r.energy),pct(r.clear,1),pct(r.risk,1)},{"gold","white",delta>.01 and "green" or delta<-.01 and "red" or "muted"})
+                fmt("%.0f",poisons and r.poisonDamage or r.energy),pct(r.clear,1),r.riskKnown and pct(r.risk,1) or "Unknown"},{"gold","white",delta>.01 and "green" or delta<-.01 and "red" or "muted"})
         end
         text(p,24,347,654,fmt("Enemies %d    Pulls %d    %s",d.pack,d.pulls,chain and fmt("Gap %.1fs    Ending Energy shown",d.gap) or (poisons and "Poison shows estimated total damage" or "Selected comparison    "..d.mode)),"gold",14)
         text(p,24,374,654,chain and "Compare opening choices and cooldown timing. Inputs carry across pulls without healing." or "Use /stempo upgrades help for your own numbers. These estimates never change your gear.","muted",13,41)

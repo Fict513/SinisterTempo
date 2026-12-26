@@ -1,9 +1,9 @@
--- An optional, per-character record of complete pulls. The primary action
--- remains the engine's decision. These comparisons only supply a second line.
+-- An optional, per-character record of complete pulls. By default the
+-- comparisons supply a second line only. Encore is a separate opt-in.
 local _,ns=...
 local fmt,abs,min,max,floor,ceil=string.format,math.abs,math.min,math.max,math.floor,math.ceil
-local limit,minimum,retention=128,6,21*86400
-local saved,run,prior,opening,traits,rejected,lastReason,cache,lastFinish
+local limit,minimum,week,retention=512,6,7*86400,21*86400
+local saved,run,prior,opening,traits,rejected,lastReason,cache,lastFinish,histogram
 local moves={"strike","backstab","shank","slice","evis","cheap","ambush","garrote","blade","rush","cold","riposte","kick"}
 local actions={strike="Sinister Strike",backstab="Backstab",evis="Eviscerate",slice="Slice and Dice",
     cheap="Cheap Shot",ambush="Ambush",garrote="Garrote",early="early",late="delayed",
@@ -149,9 +149,12 @@ end
 function ns.InitPlaybook(reset)
     local x=ns.db.playbook
     saved,run,prior,opening,traits,cache,lastFinish=nil,nil,nil,nil,nil,nil,nil
-    rejected,lastReason=0,nil
+    rejected,lastReason,histogram=0,nil,{}
+    if ns.ResetEncore then ns.ResetEncore() end
     if not reset and type(x)=="table" and x.version==1 and type(x.enabled)=="boolean" and type(x.rows)=="table" then
-        saved={version=1,enabled=x.enabled,rows={}}
+        -- Version 1 rows keep their original meaning. Legacy saves have
+        -- no explicit tie-break consent, even when recording was enabled.
+        saved={version=1,enabled=x.enabled,encore=x.enabled and x.encore==true,rows={}}
         local now=clock()
         for i=max(1,#x.rows-limit+1),#x.rows do
             local row=restore(x.rows[i],now)
@@ -165,6 +168,7 @@ end
 local function reject(reason)
     run=nil
     rejected,lastReason=rejected+1,reason
+    histogram[reason]=(histogram[reason] or 0)+1
 end
 local changes={PLAYER_LEVEL_UP=true,PLAYER_EQUIPMENT_CHANGED=true,PLAYER_TALENT_UPDATE=true,
     TRAIT_CONFIG_UPDATED=true,PLAYER_SPECIALIZATION_CHANGED=true,WEAPON_SLOT_CHANGED=true,
@@ -253,19 +257,35 @@ local function metric(r,name)
     return r[name]
 end
 local units={cycle="cycle",seconds="kill",dps="DPS",loss="health loss",gap="gap"}
-local function compare(g,a,b,name)
+local goalMetric={xp="cycle",dps="dps",safe="loss"}
+-- Weight the three retained weeks 4:2:1. Replication is only for
+-- quantiles. Sample counts and alternation always refer to real pulls.
+local function sample(t,health,value,row,now,weighted)
+    local weight=now-row.date<=week and 4 or now-row.date<=2*week and 2 or 1
+    for j=1,weighted and weight or 1 do
+        t[#t+1],health[#health+1]=value,row.loss
+    end
+    t.count=(t.count or 0)+1
+    t.recent=(t.recent or 0)+(weight==4 and 1 or 0)
+end
+local function readings(t)
+    local x=distribution(t)
+    x.n,x.recent=t.count or 0,t.recent or 0
+    return x
+end
+local function compare(g,a,b,name,recentOnly)
     local left,right,healthA,healthB={},{},{},{}
     local last,changes=nil,0
     for _,r in ipairs(g.rows) do
         local arm,v=r[g.axis],metric(r,name)
-        if v and (arm==a or arm==b) then
+        if v and (arm==a or arm==b) and (not recentOnly or g.now-r.date<=week) then
             local samples,health=arm==a and left or right,arm==a and healthA or healthB
-            samples[#samples+1],health[#health+1]=v,r.loss
+            sample(samples,health,v,r,g.now,g.older and not recentOnly)
             if last and last~=arm then changes=changes+1 end
             last=arm
         end
     end
-    local x,y=distribution(left),distribution(right)
+    local x,y=readings(left),readings(right)
     local n=min(x.n,y.n)
     local out={x=x,y=y,n=n,metric=name}
     if n==0 then
@@ -281,6 +301,7 @@ local function compare(g,a,b,name)
     local gain=high.median-low.median
     out.lead=gain/max(1,abs(high.median),abs(low.median))
     if n<minimum then out.why="Need six per side."
+    elseif min(x.recent,y.recent)<3 then out.why="Need three per side from the last week."
     elseif changes<2 then out.why="Alternate both options to limit order bias."
     elseif low.q3>=high.q1 or out.lead<.08 or gain<(name=="dps" and 0 or name=="loss" and 5 or .35) then
         out.why="Small lead or overlapping middle ranges."
@@ -305,14 +326,24 @@ local function compareArms(g,a,b,goal)
     local reason=use.why or "Need six per option with the selected measure."
     if w and axis=="policy" and (goal~="xp" or not cycle.winner) then w=nil reason="Use cycle time for the leveling goal." end
     if w and axis=="style" and goal=="dps" and dps.n<minimum then w=nil reason="Need player DPS for cleave." end
-    local confidence=w and (use.n>=12 and "Strong" or "Moderate") or (use.n>=minimum and "Unclear" or "Learning")
+    local strong=w and min(x.recent,y.recent)>=12 and (not g.older or compare(g,a,b,use.metric,true).winner==w)
+    local confidence=w and (strong and "Strong" or "Moderate") or (use.n>=minimum and "Unclear" or "Learning")
     local ranges=use.n>0 and fmt("Middle 50%%   %.1f-%.1f / %.1f-%.1f",x.q1,x.q3,y.q1,y.q3) or "No comparable readings."
     local title=actions[a].." vs "..actions[b]
     local result={axis=labels[axis],name=axis,situation=description(g.row),winner=w,confidence=confidence,
         detail=fmt("%s   %s",title,use.short),evidence=ranges,
         headline=w and fmt("Favor %s · %s",actions[w],units[use.metric]) or reason,
         metric=use.metric,a=a,b=b,countA=x.n,countB=y.n,n=use.n,lead=use.lead or 0,
+        medianA=x.median,medianB=y.median,
+        recentA=x.recent,recentB=y.recent,
+        needA=max(0,minimum-x.n,3-x.recent),needB=max(0,minimum-y.n,3-y.recent),
         metrics=kill.short.."   "..gap.short.."   "..cycle.short.."   "..dps.short,control=g.row}
+    if axis=="builder" then
+        local target=goal=="xp" and cycle or goal=="dps" and dps or use
+        result.goalMetric=goalMetric[goal]
+        result.goalA,result.goalB=target.x.recent,target.y.recent
+        result.strongGoal=strong and target==use and true or false
+    end
     if axis=="timing" then
         local cd=g.row.cooldown%2==1 and "Blade Flurry" or g.row.cooldown%4>=2 and "Adrenaline Rush" or "Cold Blood"
         result.headline=w and fmt("%s · %s %s",cd,actions[w],w=="early" and "(first 3s)" or "(after 3s)") or reason
@@ -327,26 +358,30 @@ local function better(a,b)
     if a.situation~=b.situation then return a.situation<b.situation end
     return a.detail<b.detail
 end
-local function analyze(setup,goal)
+local function analyze(setup,goal,target)
     local now=clock()
-    if cache and cache.setup==setup and now and now>=cache.at and now<=cache.expiry then return cache end
+    if cache and cache.setup==setup and cache.goal==goal and (not cache.target or cache.target==target)
+        and now and now>=cache.at and now<=cache.expiry then return cache end
     local groups,index={},{}
-    local data={setup=setup,at=now,expiry=math.huge,rows={},situations=0,kills=0,enemies={}}
+    local data={setup=setup,goal=goal,target=target,at=now,expiry=math.huge,rows={},situations=0,kills=0,recent=0,enemies={}}
     if not saved or not setup or not now then return data end
     for _,r in ipairs(saved.rows) do
-        if r.setup==setup and fresh(r,now) then
-            data.expiry=min(data.expiry,r.date+retention)
+        if (not target or target==r.enemy) and r.setup==setup and fresh(r,now) then
+            local age=now-r.date
+            local recent=age<=week
+            data.expiry=min(data.expiry,r.date+(recent and week or age<=2*week and 2*week or retention))
             local key=description(r)
             local enemy=data.enemies[key]
             if not enemy then
-                enemy={count=0,damage={},returns={},times={}}
+                enemy={count=0,damage={},returns={},recentReturns={},times={},builders={},single={}}
                 data.situations=data.situations+1
                 data.enemies[key]=enemy
             end
             enemy.count,data.kills=enemy.count+1,data.kills+1
+            if recent then data.recent=data.recent+1 end
             enemy.times[#enemy.times+1]=r.seconds
             data.last=key
-            if r.close then
+            if recent and r.close then
                 local attack=r.close..(r.closeCP or "")
                 local history=enemy.damage[attack] or {n=0,quick=0}
                 enemy.damage[attack]=history
@@ -354,25 +389,37 @@ local function analyze(setup,goal)
                 if r.quick then history.quick=history.quick+1 end
             end
             if r.gap then enemy.returns[#enemy.returns+1]=r.gap end
+            if recent and r.gap then enemy.recentReturns[#enemy.recentReturns+1]=r.gap end
             for _,axis in ipairs(axes) do
                 local arm=r[axis]
                 if arm~="none" and (axis~="style" or r.cooldown<2) then
                     local id=axis..condition(r,axis)
                     local g=index[id]
                     if not g then
-                        g={axis=axis,rows={},row=r,arms={}}
+                        g={axis=axis,rows={},row=r,arms={},now=now}
                         index[id],groups[#groups+1]=g,g
+                        if axis=="builder" then enemy.builders[#enemy.builders+1]=g end
                     end
                     g.arms[arm]=true
+                    if not recent then g.older=true end
                     g.rows[#g.rows+1]=r
                 end
             end
         end
     end
     for _,g in ipairs(groups) do
+        local first=next(g.arms)
+        if not target and g.axis~="builder" and not next(g.arms,first) then
+            local single=data.enemies[description(g.row)].single
+            if not single[g.axis] or #g.rows>#single[g.axis].rows then single[g.axis]=g end
+        end
         for a in pairs(g.arms) do
             for b in pairs(g.arms) do
-                if a<b then data.rows[#data.rows+1]=compareArms(g,a,b,goal) end
+                if a<b then
+                    local pair=compareArms(g,a,b,goal)
+                    data.rows[#data.rows+1]=pair
+                    if g.axis=="builder" then g.pair=pair end
+                end
             end
         end
     end
@@ -424,7 +471,8 @@ local function advice(r,s,key,reason,now)
             local name,w=x.name,x.winner
             -- Don't send the player in two directions. Reinforce the actual
             -- cue only when the opportunity and its prerequisites still hold.
-            if name=="builder" and reason=="BUILD" and key==w and row.builder=="none" and s.usable[key]
+            if name=="builder" and not r.conflict and reason=="BUILD" and key==w and row.builder=="none" and s.usable[key]
+                and r.pull.drops==0 and numeric(now-r.at,0,1.25)
                 or name=="spender" and (reason=="SPEND" or reason=="REFRESH" or reason=="HASTE")
                     and key==w and row.spender=="none" and s.usable[key] and s.cp==x.control.cp
                 or name=="policy" and s.chain and ((w=="reserve" and reason=="SAVE")
@@ -438,43 +486,109 @@ local function advice(r,s,key,reason,now)
         end
     end
 end
--- Only the current icon can receive a closing estimate. Use a fraction of
--- a calibrated low roll, never average damage, a crit or an inferred hit.
+-- Compare funded attacks for the explanation only. A low roll is an
+-- estimate. It never grants permission to spend below the threshold.
+local function closingReport(r,s,key)
+    local m,threshold=s.model,ns.FinishAt(s)
+    local result={moves={},reserve=m.reserve or 0}
+    local notes={}
+    local function price(k)
+        if not s.known[k] or not s.usable[k] or s.ready[k]==false or s.low[k] then return end
+        if k=="backstab" and (not s.config.dagger or s.hasDagger~=true) then return end
+        if k=="evis" and s.cp<threshold then
+            if s.cp>0 then notes[#notes+1]=fmt("Eviscerate held to %d CP",threshold) end
+            return
+        end
+        local value,cost=m.minimum[k],m[k.."Cost"]
+        if k=="evis" then value=type(value)=="table" and value[s.cp] end
+        if not numeric(value,1,1e8) or not numeric(cost,1,s.energy) then return end
+        local low=floor(value*m.calibration)
+        local left=floor(s.energy-cost)
+        local over=low-m.hp
+        local eligible=k=="evis" or s.cp<threshold
+        result.moves[k]={low=low,left=left,overkill=over,eligible=eligible}
+        if k~=key then
+            notes[#notes+1]=fmt("%s ~%d (%+d), %dE left%s",actions[k],low,over,left,eligible and "" or " · spend has priority")
+        end
+    end
+    price("strike")
+    price("backstab")
+    price("evis")
+    if numeric(s.swingDelay,.001,min(.65,s.lifetime)) and numeric(m.mainSwingLow,1,1e8)
+        and not (s.swingError and s.swingError>.10) then
+        result.swing=floor(m.mainSwingLow*m.calibration)
+        result.swingAt=s.swingDelay
+        notes[#notes+1]=fmt("swing ~%d in %.2fs",result.swing,s.swingDelay)
+    end
+    local gaps=r.history and r.history.recentReturns
+    if s.chain and s.config.goal=="xp" and gaps and #gaps>=minimum and numeric(s.regen,.01,1000) then
+        local d=r.gaps or distribution(gaps)
+        r.gaps=d
+        if d.q3<=6 then
+            result.gaps=d
+            -- A short return leaves less time to refill. Do not count
+            -- speculative regeneration as Energy available right now.
+            if numeric(m.strikeCost,1,s.maximum) then
+                result.reserve=max(result.reserve,ceil(m.strikeCost-d.q1*s.regen))
+            end
+        end
+    end
+    if result.reserve>0 then
+        local chosen=result.moves[key]
+        notes[#notes+1]=fmt("~%dE reserve%s",ceil(result.reserve),
+            chosen and chosen.left<result.reserve and " · attack dips below it" or "")
+    end
+    result.detail=table.concat(notes," · ")
+    s.playbookFinish=result
+    return result
+end
 local function close(r,s,key,reason,now)
     local m=s.model
     if not m or not m.minimum or not s.short or s.environment~="field" or r.row.pack~=0
         or not numeric(s.lifetime,.01,2.5) or not numeric(m.hp,1,1e9) or m.hp~=s.targetHP
         or not numeric(m.calibration,.30,.60) or not s.usable[key] or s.poolCost or s.escapeCost
-        or s.config.held or s.config.strategy~="balanced" then return end
+        or s.config.held or s.config.strategy~="balanced" or s.threatCost
+        or (reason~="SPEND" and reason~="BUILD" and reason~="SAVE") then return end
+    local report=closingReport(r,s,key)
+    local swing=report.swing and report.swing>=m.hp
     if reason=="SAVE" and s.chain and s.config.goal=="xp" and s.cp<ns.FinishAt(s)
-        and s.lifetime<=1.1 and s.swingDelay and s.swingDelay<=min(.65,s.lifetime)
-        and m.mainSwingLow and m.mainSwingLow*m.calibration>=m.hp and r.history
-        and #r.history.returns>=minimum then
-        local gaps=distribution(r.history.returns)
-        if gaps.q3<=6 and s.energy<s.maximum and s.regen and s.energy+s.regen*s.swingDelay<s.maximum then
+        and s.lifetime<=1.1 and swing and report.gaps and not s.tickUncertain then
+        local gaps=report.gaps
+        local gain=s.regen*s.swingDelay
+        if m.tickDelay and m.tickDelay<=s.swingDelay and m.tickGain then gain=max(gain,m.tickGain) end
+        if s.energy+gain<s.maximum and (s.networkDelay or 0)<s.lifetime then
             s.playbookCue=fmt("Save %dE · swing ~%.1fs",s.energy,s.swingDelay)
-            s.playbookReason=fmt("Moderate · %d returns, median %.1fs. A low swing may finish. Recheck immediately.",gaps.n,gaps.median)
+            s.playbookReason=fmt("Moderate · %d returns, median %.1fs. A low swing may finish. Recheck immediately. %s",
+                gaps.n,gaps.median,report.detail)
             lastFinish=s.playbookCue.."   "..s.playbookReason
             return true
         end
     end
     if not ((key=="strike" or key=="backstab") and reason=="BUILD" and s.cp<ns.FinishAt(s)
         or key=="evis" and reason=="SPEND" and s.cp>=ns.FinishAt(s)) then return end
-    local low=m.minimum[key]
-    if key=="evis" then low=low and low[s.cp] end
-    local cost=m[key.."Cost"]
-    if not numeric(low,1,1e8) or not numeric(cost,1,s.energy) or low*m.calibration<m.hp then return end
+    local hit=report.moves[key]
+    if not hit or not hit.eligible then return end
+    local notes=report.detail~="" and "   "..report.detail or ""
+    if hit.overkill<0 then
+        lastFinish=fmt("%s · low roll ~%d short.%s",actions[key],-hit.overkill,notes)
+        return
+    end
+    local response=max(s.networkDelay or 0,ns.ResponseBudget and ns.ResponseBudget(key) or 0)
+    if response>=s.lifetime or swing and s.swingDelay<=max(.1,response) then
+        lastFinish="The target may fall before this attack lands."..notes
+        return
+    end
     r.estimate={at=now,move=key}
     local seen=r.history and r.history.damage[key..(key=="evis" and s.cp or "")]
     local n,hits=seen and seen.n or 0,seen and seen.quick or 0
     if n<minimum or hits/n<.8 then
-        lastFinish=fmt("%s · %d/%d deaths within 0.8s. Need six checks and 80%% consistency.",actions[key],hits,n)
+        lastFinish=fmt("%s · %d/%d deaths within 0.8s. Need six checks and 80%% consistency.%s",actions[key],hits,n,notes)
         return
     end
-    local left,surplus=floor(s.energy-cost),floor(low*m.calibration-m.hp)
+    local left,surplus=hit.left,hit.overkill
     s.playbookCue=fmt("Possible finish · ~%dE left · %d/%d",left,hits,n)
     s.playbookReason=fmt("%s · %s. ~%d overkill at %.0f%% of a low roll. %d/%d followed by death within 0.8s. Hits can miss.",
-        hits>=12 and hits/n>=.9 and "Strong" or "Moderate",actions[key],surplus,m.calibration*100,hits,n)
+        hits>=12 and hits/n>=.9 and "Strong" or "Moderate",actions[key],surplus,m.calibration*100,hits,n)..notes
     lastFinish=s.playbookCue.."   "..s.playbookReason
     return true
 end
@@ -489,7 +603,7 @@ local function openerHint(s,key)
     local hp=ns.ApexHealth("target")
     local player=ns.ApexHealth("player")
     if not level or not hp or hp<.9 or not player or not numeric(s.energy,1,1000) or ns.ExtraAttacker() then return end
-    local data=analyze(signature(s.config),ns.Goal(s))
+    local data=analyze(signature(s.config),ns.Goal(s),s.openerKey)
     for _,x in ipairs(data.rows) do
         local v=x.control
         if x.name=="opener" and x.winner==key and allowed(x,s.config) and v.enemy==s.openerKey
@@ -497,33 +611,82 @@ local function openerHint(s,key)
             and v.health==floor(player*10+.5) and v.fresh==floor(hp*10+.5) then return hint(s,x) end
     end
 end
+local function matched(r,s,reason,now)
+    local p=ns.CurrentPull()
+    if s.interruptible or s.askKick or s.switchLeft or s.pooling then return reject("Interrupt or Energy reserve.") end
+    if s.defense or s.controlled or s.ccRisk or s.threatWarning then return reject("Defense, control or threat.") end
+    if s.melee~=true then return reject("Melee range unavailable.") end
+    if not integer(s.cp,0,5) or not integer(s.maximum,1,1000) or not numeric(s.energy,0,s.maximum) then
+        return reject("Unreadable Energy or combo points.")
+    end
+    if not p or not p.full or p.mixed or not enemy(p.key) or not p.setup or p~=s.trialPull or r.kill
+        or r.pull and p~=r.pull or not s.valid or not s.known or not s.config.adaptive
+        or s.busy or s.stealth or reason=="GUIDE" or reason=="CLIENT" or risk(s) then
+        return reject("Mixed, partial or priority pull.")
+    end
+    if not r.row then
+        if not begin(r,p,s,now) then return end
+        r.data=analyze(r.setup,ns.Goal(s),p.key)
+        r.history=r.data.enemies[description(r.row)]
+    end
+    if (s.cleaveWindow or s.extraRisk) and r.row.pack==0 then return reject("Extra attacker joined.") end
+    return true
+end
+-- ReadDecision normally records the setup later in this same update.
+-- Capture it here only for a potential first-builder tie. Check every
+-- comparable stratum once per pull so conflicting results veto a change.
+function ns.PlaybookCandidate(s,now)
+    local r=run
+    if not saved or not saved.enabled or not saved.encore or not r then return end
+    ns.TrackSetup(s,now)
+    if not matched(r,s,"BUILD",now) then return end
+    local row=r.row
+    if not r.history or row.pack~=0 or row.builder~="none" or row.spender~="none" or row.cooldown~=0
+        or row.points~=s.cp or row.energy~=floor(s.energy/10+.5) or r.pull.firstThreat or r.pull.drops~=0
+        or not numeric(now-r.at,0,1.25) or read(IsInGroup)~=false or read(UnitIsTapDenied,"target")~=false
+        or read(UnitLevel,"target")~=row.level or not numeric(ns.ApexHealth("target"),.9,1)
+        or ns.ExtraAttacker() then return end
+    if not r.checked then
+        r.checked=true
+        local best,winner
+        for _,g in ipairs(r.history.builders) do
+            local x=g.pair
+            if x and allowed(x,s.config) and fits(row,x) then
+                if x.metric==x.goalMetric and x.winner then
+                    if winner and x.winner~=winner then
+                        r.conflict=true
+                        return nil,true
+                    end
+                    winner=x.winner
+                end
+                if x.strongGoal and (not best or better(x,best)) then best=x end
+            end
+        end
+        r.choice=best
+    end
+    return r.choice,r.conflict
+end
 function ns.PlaybookDecision(s,key,reason,now)
-    s.playbookCue,s.playbookReason=nil,nil
+    if s.playbookCue or s.playbookReason or s.playbookFinish then
+        s.playbookCue,s.playbookReason,s.playbookFinish=nil,nil,nil
+    end
     if not saved or not saved.enabled then return end
     local r=run
     if not r then
         if reason=="OPENER" and s.valid and s.stealth and s.melee and not risk(s) then openerHint(s,key) end
         return
     end
-    local p=ns.CurrentPull()
-    if not p or not p.full or p.mixed or not enemy(p.key) or not p.setup or p~=s.trialPull or r.kill
-        or r.pull and p~=r.pull or not s.valid or not s.known or not s.config.adaptive or s.melee~=true
-        or not integer(s.cp,0,5) or not integer(s.maximum,1,1000) or not numeric(s.energy,0,s.maximum)
-        or s.busy or s.stealth or reason=="GUIDE" or reason=="CLIENT" or risk(s) then
-        return reject("Mixed, partial or priority pull.")
-    end
-    if not r.row then
-        if not begin(r,p,s,now) then return end
-        r.data=analyze(r.setup,ns.Goal(s))
-        r.history=r.data.enemies[description(r.row)]
-    end
-    if (s.cleaveWindow or s.extraRisk) and r.row.pack==0 then return reject("Extra attacker joined.") end
+    if not matched(r,s,reason,now) then return end
     r.estimate=nil
     if s.confirmEnergy or s.actionDeadline or reason=="CONFIRM" then return end
     if reason=="SAVE" and s.chain and s.lifetime and s.lifetime<=1.1 and s.usable[key] then
         r.save=r.save or now
     elseif r.save and not r.spendAt then r.save=nil end
     if s.config.held or s.config.strategy~="balanced" then return end
+    if s.encoreReason and key==s.encoreKey and reason=="BUILD" then
+        s.playbookCue,s.playbookReason=s.encoreCue,s.encoreReason
+        return
+    end
     if not close(r,s,key,reason,now) then advice(r,s,key,reason,now) end
 end
 function ns.PlaybookCast(id,s,now)
@@ -589,6 +752,11 @@ function ns.PlaybookEnd(last)
     local row=restore(r.row,now)
     if not row then return reject("Incomplete measurements.") end
     local rows=saved.rows
+    local kept=0
+    for i=1,#rows do
+        if fresh(rows[i],now) then kept=kept+1 rows[kept]=rows[i] end
+    end
+    for i=#rows,kept+1,-1 do rows[i]=nil end
     if #rows>=limit then table.remove(rows,1) end
     rows[#rows+1]=row
     prior={row=row,kill=r.kill,at=r.at}
@@ -614,17 +782,120 @@ local function nextStep(x)
     if x.name=="timing" then return "Retest "..x.cooldown..(w=="early" and " in the first three seconds." or " after three seconds.") end
     return w=="reserve" and "Retest saving Energy near the kill." or "Retest a late attack when the target is still alive."
 end
+local function historyStats(result,now,setup)
+    local builds={}
+    if saved then
+        for i=#saved.rows,1,-1 do
+            local r=saved.rows[i]
+            if fresh(r,now) then
+                result.stored=result.stored+1
+                local b=builds[r.setup]
+                if not b then
+                    -- Anonymous setup numbers are local to this report.
+                    -- Do not hand the UI saved rows or a raw trait stamp.
+                    local level,main,off=r.setup:match("^(%d+)%.(%d+)%.(%d+)%.")
+                    result.builds=result.builds+1
+                    b={index=result.builds,level=tonumber(level),main=tonumber(main),off=tonumber(off),
+                        active=r.setup==setup,count=0,recent=0}
+                    builds[r.setup]=b
+                    result.buildRows[b.index]=b
+                end
+                b.count=b.count+1
+                if now-r.date<=week then b.recent=b.recent+1 end
+            end
+        end
+    end
+    result.storage=fmt("%d/%d pulls · %d setups · 21 days",result.stored,limit,result.builds)
+    local best,count=nil,0
+    for reason,n in pairs(histogram or {}) do
+        result.histogram[reason]=n
+        if n>count or n==count and reason<best then best,count=reason,n end
+    end
+    result.skips=best and fmt("%d skipped · %d × %s",result.rejected,count,best) or "No skips this session."
+end
+-- Report zero observations explicitly for an untried alternative. A
+-- possible experiment is not a recommendation to override the icon.
+local alternatives={spender={"evis","slice"},timing={"early","late"},policy={"reserve","spend"},style={"single","cleave"}}
+local function unpaired(t,entry,c,goal)
+    local known=ns.book.known
+    t.experiment="Repeat this pull with the same setup and starting Energy."
+    for _,axis in ipairs(axes) do
+        local g=entry.single[axis]
+        if g and (not run or run.row and sameStart(run.row,g.row)) then
+            local a=g.row[axis]
+            local b
+            if axis=="opener" then
+                if a~="plain" then b="plain"
+                elseif known.garrote then b="garrote"
+                elseif known.cheap then b="cheap"
+                elseif known.ambush and c.dagger and ns.book.hasDagger then b="ambush" end
+            elseif axis~="spender" or known.evis and known.slice then
+                local arms=alternatives[axis]
+                if arms then b=a==arms[1] and arms[2] or arms[1] end
+            end
+            if b then
+                local x=compareArms(g,a,b,goal)
+                if allowed(x,c) then
+                    t.deficit=fmt("%s %d (+%d) · %s 0 (+6)",actions[a],x.countA,x.needA,actions[b])
+                    t.experiment=fmt("%s · compare %s when eligible. Keep other choices alike.",x.cooldown or x.axis,actions[b])
+                    return
+                end
+            end
+        end
+    end
+end
+-- A single observed builder has no comparison row. Still show its
+-- matched denominator and the zero on the other side without inventing
+-- a winner. Never combine different first spends or start bands.
+local function experiment(t,entry,c,goal,pick)
+    if pick then
+        t.deficit=fmt("%s %d (+%d) · %s %d (+%d)",actions[pick.a],pick.countA,pick.needA,
+            actions[pick.b],pick.countB,pick.needB)
+        t.experiment=t.nextStep
+        if pick.needA+pick.needB>0 then
+            local name=actions[pick.needA>pick.needB and pick.a or pick.b]
+            t.experiment=fmt("Alternate %s options. Try %s next if eligible.",pick.axis:lower(),name)
+        elseif not pick.winner then t.experiment=pick.headline end
+    elseif entry then unpaired(t,entry,c,goal) end
+    if not entry or not c.dagger or not ns.book or ns.book.hasDagger~=true or not ns.book.known.backstab
+        or c.strategy~="balanced" or c.held then return end
+    local best
+    for _,g in ipairs(entry.builders) do
+        if (not run or run.row and sameStart(run.row,g.row) and run.row.opener==g.row.opener)
+            and g.row.pack==0 and g.row.enemy:match("/field$") then
+            local x=g.pair or compareArms(g,"backstab","strike",goal)
+            if not best or better(x,best) then best=x end
+        end
+    end
+    if not best then return end
+    local a,b=best.goalA,best.goalB
+    t.builderDeficit=fmt("7d %s · Backstab %d (+%d) · Strike %d (+%d)",units[best.goalMetric],
+        a,max(0,12-a),b,max(0,12-b))
+    t.builderExperiment=best.strongGoal and nextStep(best)
+        or goal=="dps" and a+b==0 and "Use matched personal meter readings for both builders."
+        or goal=="xp" and a+b==0 and "Repeat this enemy within 30s to measure cycle time."
+        or a>=12 and b>=12 and "Results are unclear. Alternate first builders on like pulls."
+        or fmt("Try %s first if usable. Keep the pull and other choices alike.",a<b and "Backstab" or "Sinister Strike")
+    if run and run.conflict then t.builderExperiment="Groups disagree. Repeat both builders with the same first spend." end
+    if not pick then
+        t.deficit=fmt("Backstab %d (+%d) · Strike %d (+%d)",best.countA,best.needA,best.countB,best.needB)
+        t.experiment=fmt("Try %s as the first builder if usable.",best.countA<best.countB and "Backstab" or "Sinister Strike")
+    end
+end
 function ns.PlaybookSummary()
     local result={enabled=saved and saved.enabled or false,kills=0,situations=0,rejected=rejected or 0,
+        encore=saved and saved.enabled and saved.encore==true or false,histogram={},stored=0,builds=0,buildRows={},recent=0,capacity=limit,
         lastReason=lastReason,headline="Personal playbook is off.",confidence="Off",rows={},enemies={},
         detail="Opt in to compare similar solo kills.",nextStep="Use /stempo playbook on.",
-        evidence="Up to 128 pulls for this character, retained for 21 days.",
-        finish=lastFinish or "Finishes need six observed casts on similar enemies."}
+        evidence="Up to 512 pulls for this character, retained for 21 days.",
+        deficit="Need six matched pulls per choice, three this week.",experiment="Start with a fresh solo pull.",
+        finish=lastFinish or "Finishes need six recent casts on similar enemies."}
+    local c=result.enabled and ns.RotationConfig()
+    local setup=c and signature(c)
+    historyStats(result,saved and clock(),setup)
     if not result.enabled then return result end
-    local c=ns.RotationConfig()
-    local setup=signature(c)
     local data=analyze(setup,ns.Goal({config=c}))
-    result.kills,result.situations=data.kills,data.situations
+    result.kills,result.situations,result.recent=data.kills,data.situations,data.recent
     result.headline,result.confidence="Learning this setup","Learning"
     result.detail=fmt("%d clean kills · %d situations · %d skipped",data.kills,data.situations,result.rejected)
     result.nextStep=setup and "Vary one choice on similar pulls. Aim for six each." or "Check Adaptive, gear, talents and Leveling or Long mode."
@@ -651,7 +922,7 @@ function ns.PlaybookSummary()
         if not copy.eligible and copy.winner then copy.headline="Comparison only · honor rotation settings." copy.winner=nil end
         result.rows[i]=copy
         if x.situation==situation and (not run or run.row and fits(run.row,x))
-            and (not pick or not pick.winner and copy.winner) and (not x.winner or copy.eligible) then pick=x end
+            and (not pick or not pick.winner and copy.winner) and copy.eligible then pick=x end
     end
     if pick then
         result.headline,result.confidence=pick.headline,pick.confidence
@@ -659,6 +930,10 @@ function ns.PlaybookSummary()
         result.metrics=pick.metrics
         if pick.winner then result.nextStep=nextStep(pick) end
     end
+    if setup then
+        experiment(result,info,c,data.goal,pick)
+        if info and not (pick and pick.winner) then result.nextStep=result.experiment end
+    else result.experiment=result.nextStep end
     return result
 end
 function ns.PlaybookCommand(arg)
@@ -670,9 +945,13 @@ function ns.PlaybookCommand(arg)
     elseif arg=="on" or arg=="off" then
         if not saved and arg=="on" then saved={version=1,rows={}} ns.db.playbook=saved end
         if saved then saved.enabled=arg=="on" end
+        if saved and not saved.enabled then
+            saved.encore=false
+            if ns.ResetEncore then ns.ResetEncore() end
+        end
         run,prior,opening,cache,lastFinish=nil,nil,nil,nil,nil
         traits=arg=="on" and tree() or nil
-        print(arg=="on" and "Playbook on. Save up to 128 clean pulls for 21 days on this character." or "Playbook off. Saved pulls retained.")
+        print(arg=="on" and "Playbook on. Save up to 512 clean pulls for 21 days on this character." or "Playbook off. Saved pulls retained.")
     elseif arg~="" and arg~="status" and arg~="list" then
         print("/stempo playbook on, off, status, list or reset")
         print("Use Adaptive and Leveling or Long mode. Pull fresh solo NPCs under the same conditions.")
@@ -684,10 +963,20 @@ function ns.PlaybookCommand(arg)
     print(fmt("Playbook · %s   %s",v.confidence,v.headline))
     print(v.detail)
     print(v.evidence)
+    print(v.storage)
     if v.metrics then print(v.metrics) end
     if v.lastReason then print("Last skip   "..v.lastReason) end
-    if v.enabled then print(v.finish) end
+    if v.enabled then
+        print(v.finish)
+        print(v.deficit)
+        print(v.experiment)
+    end
     if arg=="list" then
+        for reason,n in pairs(v.histogram) do print(fmt("Skipped %d × %s",n,reason)) end
+        for _,b in ipairs(v.buildRows) do
+            print(fmt("Setup %d%s · L%d · weapons %d/%d · %d kills, %d this week",b.index,
+                b.active and " (current)" or "",b.level,b.main,b.off,b.count,b.recent))
+        end
         for _,e in ipairs(v.enemies) do
             local gap=e.gap and fmt("   Gap %.1fs (%d returns)",e.gap,e.returns) or ""
             print(fmt("%s   %d kills   Median %.1fs%s",e.situation,e.count,e.median,gap))
@@ -695,11 +984,12 @@ function ns.PlaybookCommand(arg)
         for _,x in ipairs(v.rows) do
             print(fmt("%s   %s   %s · %s",x.situation,x.axis,x.headline,x.confidence))
             print(x.detail.."   "..x.evidence)
+            print(fmt("Last week %d/%d · need %d/%d more",x.recentA,x.recentB,x.needA,x.needB))
             print(x.metrics)
         end
-        print("Medians. Cycle includes the gap until the next similar pull, up to 30s. DPS requires a matched personal meter.")
+        print("Comparisons weight each older week half as much. Cycle includes a similar return within 30s. DPS needs a matched personal meter.")
         print("Observed associations only. Outside damage and movement can affect results.")
     end
-    print(v.nextStep)
+    if not v.enabled or v.nextStep~=v.experiment then print(v.nextStep) end
     return v
 end

@@ -133,6 +133,8 @@ end
 function ns.ApexStart(p,now)
     local a=state
     if not a then return end
+    ns.PulseStart(p)
+    ns.JourneyStart(p)
     if ns.VirtuosoStart then ns.VirtuosoStart(p,now) end
     if p.full and p.key and p.key:match("/field$") then closeGap(a,p.key,now,p.area)
     else a.pending=nil end
@@ -168,13 +170,15 @@ function ns.ApexKill(p,now)
         r.at,r.n,r[bucket]=now,#r.hist,r[bucket]+1
         a.weights=r
     end
+    ns.PulseKill(p,now)
     if ns.VirtuosoKill then ns.VirtuosoKill(p,now) end
     local row={key=p.key,area=p.area,at=now,dt=dt,level=p.key:match("/(%d+)/")}
     if p.key:match("/field$") then
         if a.xp and now-a.xp.at>=0 and now-a.xp.at<=.65 then
             row.xp,row.ambiguous=a.xp.value,a.xp.ambiguous
         end
-        row.route=ns.db.maestro and ns.db.maestro.route
+        row.mobLevel,row.route=p.mobLevel,ns.db.maestro and ns.db.maestro.route
+        if ns.journey and ns.journey.active then ns.journey.active.kills=ns.journey.active.kills+1 end
         a.pending=row
     elseif p.key:match("/party$") then
         if p.beforePack then
@@ -251,7 +255,9 @@ end
 function ns.BossCast(s,id,name,ends)
     local b=s.boss
     if not b or not ends or ends/1000<=GetTime() then return end
-    if b.spell==id and id then
+    if b==bosses[11983] and id==23339 then
+        s.mechanic="Wing Buffet · check threat"
+    elseif b.spell==id and id then
         s.mechanic=b.warning
     elseif b==bosses[11982] and id==19408 then
         s.bossObserved="Panic · prepare for fear"
@@ -446,6 +452,7 @@ function ns.ApexHide()
 end
 function ns.ApexLabel(s)
     local a=state
+    if s.combination then return s.combination,true end
     if s.askKick and not s.defense and (s.extraRisk or s.cleaveWindow or s.riskTime) then return "Adds + cast · request backup Kick",true end
     if s.askKick and not s.defense then return "Kick unavailable · call for backup",true end
     if s.confidence=="Priority" then
