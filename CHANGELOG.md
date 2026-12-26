@@ -1,5 +1,28 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 13.0.0 · Maestro
+
+[Download the WoW Forever ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v13.0.0/SinisterTempo-13.0.0-WoW-Forever.zip) · [Player guide](https://github.com/Fict513/SinisterTempo/blob/v13.0.0/README.md) · [Studio preview](https://github.com/Fict513/SinisterTempo/blob/v13.0.0/Maestro-preview.png)
+
+Try `/stempo maestro` on your Rogue. Compare full fights, review the moment a prediction changed and test a second build before changing gear or talents. Use `/stempo playbook on` to start collecting comparable fights. Every cast, movement, target and equipment change stays under your control.
+
+- **12.1 Accuracy** — Record late cues, capped holds and avoidable point loss candidates. Track rapid changes and down-rank unreliable follow-ups per enemy.
+- **12.2 Memory** — Match saved results by character build, weapon pair, levels, enemy, starting conditions and rotation settings.
+- **12.3 Execution** — Show finish and overkill estimates, post-hit Energy and a reserve hint for a near-term swing when supported.
+- **12.4 Strategist** — Compare six choices over completed fights. Separate kill time, downtime, cycle time and matched meter DPS.
+- **12.5 Armory** — Estimate weapon changes from public tooltip lines and compare individual talent ranks.
+- **12.6 Pathfinder** — Save route totals by label, rank comparable XP pairs, separate recovery and offer a compact companion layout.
+- **12.7 Commander** — Expand the roster to 100 IDs with conditional mechanic warnings and backup interrupt prompts.
+- **12.8 Combat Studio** — Inspect recorded events and compare editable builds on matching scenarios.
+- **12.9 Evolution** — Offer onboarding, localized navigation, drag positioning, queue controls, migration and optional SFX.
+- **13.0 Maestro** — Expose the personal playbook, its evidence and confidence through the dashboard, HUD and explanations.
+
+**Prerelease for WoW Forever 1.60.1.71619, interface 16001.** Personal history, named routes, tooltip estimates and new sound effects require opt-in. Live client checks and real combat benefits are unverified.
+
+All 161 offline Lua suites passed on both the extracted package and the installed files. The benchmark median was 38.83 µs on the package and 38.75 µs on the installation. Each figure is the median of three 12,000-update Lua 5.1 runs with a simulated client. These results do not measure in-game FPS or DPS.
+
+**ZIP SHA-256** `5612D157D5321E09041C2651B15417B6CB5B99A07E6A8C367E6000F6DD738182`
+
 ## Sinister Tempo 12.0.0 · Virtuoso
 
 [Download the installable WoW Forever ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v12.0.0/SinisterTempo-12.0.0-WoW-Forever.zip) · [Player guide](https://github.com/Fict513/SinisterTempo/blob/v12.0.0/README.md) · [Dashboard preview](https://github.com/Fict513/SinisterTempo/blob/v12.0.0/Virtuoso-preview.png)

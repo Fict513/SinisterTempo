@@ -55,8 +55,8 @@ assert(v.index==3 and v.pair==2)
 click("previous")
 assert(v.index==2)
 show("encounters","bossView")
-for i=1,9 do click("next") end
-assert(v.bossPage.page==7)
+for i=1,16 do click("next") end
+assert(v.bossPage.page==15)
 show("upgrades","arsenalView")
 for _,k in ipairs({"ench","poisons","ranks","gear"}) do click(k) end
 w.combat=true

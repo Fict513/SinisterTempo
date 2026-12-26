@@ -162,6 +162,7 @@ function ns.VirtuosoReturn(r,key,gap,rest,area)
         push(v.breaks,{kind=r.kind,rate=(r.restHP-r.restStartHP)/rest},32)
     end
     if r.area and r.area==area and r.key==key and r.xp and not r.ambiguous and gap<=30 and r.dt>=1 then
+        ns.MaestroRoute(r,gap,rest)
         push(v.zones,{area=area,key=key,level=r.level,dt=r.dt,gap=gap,xp=r.xp},120)
     end
 end
@@ -235,6 +236,7 @@ function ns.VirtuosoFight(f)
         if r.reason=="POOL" or r.reason=="SAVE" or r.reason=="PREPARE" then row.pooled=row.pooled+duration
         elseif r.reason=="WAIT" then row.wait=row.wait+duration end
     end
+    ns.MaestroFight(f)
     push(v.fights,row,6)
     v.index,v.pair=1,1
 end
@@ -274,7 +276,10 @@ function ns.VirtuosoCast(s,id)
     local start=s.castIdentity.started
     if start and start~=t.start then t.start,t.n=start,t.n+1 end
     if t.n>=2 then s.repeatCast=t.n end
-    if s.kickCooldown and (p.key:match("/party$") or p.key:match("/raid$") or p.key:match("Boss$")) then s.askKick=true end
+    if p.key:match("/party$") or p.key:match("/raid$") or p.key:match("Boss$") then
+        s.groupCast=true
+        if s.kickCooldown then s.askKick=true end
+    end
 end
 function ns.VirtuosoSurvival(s)
     if not v or not s.config.survival or not s.riskTime then return end

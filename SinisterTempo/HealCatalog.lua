@@ -15,7 +15,7 @@ local spells = {
     ["Chain Heal"] = {1064, 14900, 15799, 16367},
     ["Prayer of Healing"] = {596, 13857, 15585},
     ["Regrowth"] = {8936, 20665},
-    ["Dark Mending"] = {16588},
+    ["Dark Mending"] = {16588, 17613, 19775},
 }
 
 -- Exact public names, including translations obtained from the client.
@@ -23,7 +23,7 @@ local spells = {
 local controls={Fear=5782,Polymorph=118,["Mind Control"]=605,["Psychic Scream"]=8122,
     ["Dominate Mind"]=14515,["Terrify"]=7399}
 function ns.ControlCast(name,id)
-    if controls[name] then return true end
+    if id==12096 or id==13704 or id==8399 or id==9256 or controls[name] then return true end
     local book=ns.book
     if not book.controls then
         local labels={}

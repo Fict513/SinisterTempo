@@ -1,0 +1,23 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+local k="541/24/field"
+for j=1,6 do w.pair("north",k,3,1) w.pair("south","500/24/field",12,8) end
+local rows=ns.MaestroRoutes()
+assert(#rows==2 and rows[1].name=="north" and rows[1].ready and rows[2].weak and rows[2].relative < -30)
+assert(rows[1].rest==1 and math.abs(rows[1].ceiling+rows[1].rate-43200)<.01)
+ns.InitMaestro()
+w.pair("north",k,2,0)
+assert(ns.MaestroRoutes()[1].visits==2 and ns.MaestroRoutes()[1].n==7)
+w.command("pathfinder off")
+assert(not ns.db.maestro.route and #ns.db.maestro.routes==2)
+w.command("pathfinder clear")
+assert(#ns.MaestroRoutes()==0)
+w.clean()
+local live=dofile("tests/playbook130client.lua")(nil,function(_,e) e.GetRealZoneText=function() return "Westfall" end end)
+live.command("pathfinder loop")
+live.kill()
+local pending=assert(live.ns.apex.pending)
+pending.xp=101
+live.begin()
+local item=assert(live.ns.MaestroRoutes()[1])
+assert(item.visits==1 and item.name=="loop" and item.level==26)
+print("Maestro route checks passed.")

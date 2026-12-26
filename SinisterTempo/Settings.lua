@@ -81,7 +81,7 @@ end
 function ns.Welcome()
     if not welcomePending or InCombatLockdown() then return end
     welcomePending = false
-    say(L.welcome)
+    say(L.welcome.."   /stempo onboarding")
 end
 
 local function notify(key)
@@ -286,6 +286,7 @@ local function help()
     say("Default   /stempo strategy balanced/cleave/finish")
     say("Overrides   /stempo strategy boss/pack/level balanced/cleave/finish/inherit")
     say("Leveling   /stempo leveling auto/direct   Cooldowns   /stempo hold burst/on/off")
+    say("Maestro   /stempo maestro   playbook   validation   pathfinder   armory   rehearsal   composer   editor")
     say("Virtuoso   /stempo virtuoso   trials help   timeline   upgrades   efficiency   accuracy   recovery   encounters   theme")
     say(L.visualHelp)
     say(L.awarenessHelp)
@@ -330,6 +331,15 @@ local function slash(input)
     local key, value
     if (cmd=="panel" or cmd=="ui") and ns.OpenPanel then
         if not blocked(cmd) then ns.OpenPanel(arg~="" and arg or nil) end
+        return
+    elseif cmd=="playbook" then
+        if not blocked(cmd) and ns.PlaybookCommand then
+            ns.PlaybookCommand(arg)
+            if (arg=="" or arg=="status") and ns.MaestroCommand then ns.MaestroCommand(cmd,arg) end
+        end
+        return
+    elseif ns.MaestroViews and ns.MaestroViews[cmd] then
+        if not blocked(cmd) then ns.MaestroCommand(cmd,arg) end
         return
     elseif cmd=="trials" then
         if not blocked(cmd) then

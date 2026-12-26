@@ -34,7 +34,7 @@ function ns.ReadDecision(s,key,reason,detail)
             label=p.stable and p.complete and (p.count or 0)>1 and "Stable" or "Estimate"
             local nextKey=p.steps[2]
             if (p.safeCount or 1)>=2 and not p.pressure and p.stable~=false and nextKey and ns.book.icons[nextKey] and s.known[nextKey] then
-                if ns.VirtuosoTrust and not ns.VirtuosoTrust(nextKey) then
+                if (ns.VirtuosoTrust and not ns.VirtuosoTrust(nextKey)) or (ns.MaestroTrust and not ns.MaestroTrust()) then
                     s.shadowNext=nextKey
                     label="Rechecking"
                 else
@@ -143,7 +143,8 @@ function ns.ShowInstinct(parent,s)
     if mode=="minimal" or (mode~="training" and mode~="momentum" and not p) then return ns.HideInstinct() end
     if not hud then hud=create(parent) end
     local factor=ns.db.scale/100
-    local side=ns.db.x>0 and -1 or 1
+    local settings=ns.db.maestro
+    local side=settings and (settings.side=="left" and -1 or settings.side=="right" and 1) or ns.db.x>0 and -1 or 1
     local near,far=side==1 and "LEFT" or "RIGHT",side==1 and "RIGHT" or "LEFT"
     if hud.scale~=factor or hud.side~=side or hud.size~=ns.db.size then
         hud.scale,hud.side,hud.size=factor,side,ns.db.size
@@ -171,7 +172,7 @@ function ns.ShowInstinct(parent,s)
         hud.note:SetText(custom or s.insight or "")
     end
     local count=(mode=="advanced" or mode=="momentum") and 2 or mode=="predictive" and 1 or 0
-    count=math.min(count,p and (p.safeCount or 1)-1 or 0)
+    count=math.min(count,settings and settings.limit or 2,p and (p.safeCount or 1)-1 or 0)
     for i=1,2 do
         local t=hud[i]
         local k=i<=count and p and p.steps[i+1]

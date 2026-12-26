@@ -1,6 +1,6 @@
-# Encounter reference for Sinister Tempo 12
+# Encounter reference for Sinister Tempo 13
 
-The [roster](SinisterTempo/Roster.lua) maps 45 public creature identifiers to short reminders in party, raid or boss contexts. The reference links in the right column identify the creatures in the Forever database. The left column links to Classic strategy guides for background. Treat mechanics as prompts to check the fight. Individual Forever variants, phase timing and actual visibility still need gameplay checks.
+The [roster](SinisterTempo/Roster.lua) maps 100 public creature identifiers to short reminders in party, raid or boss contexts. The reference links in the right column identify the creatures in the Forever database. The left column links to Classic strategy guides for background. Treat mechanics as prompts to check the fight. Individual Forever variants, phase timing and actual visibility still need gameplay checks.
 
 | Encounter background | Creature identifiers |
 | --- | --- |
@@ -28,9 +28,46 @@ The [roster](SinisterTempo/Roster.lua) maps 45 public creature identifiers to sh
 ## Live signals
 
 - An observed healing, control or manually marked cast on a recognized enemy can produce a temporary reminder. Kick suggestions still require the existing ability, permissions, usable state, range and interruptibility checks. A backup reminder is local only.
-- Four profiles have additional logic for [Whitemane's healing](https://db.icy-veins.com/wow-forever/spells/12039), [Detonation](https://db.icy-veins.com/wow-forever/spells/9435), [Whirlwind](https://db.icy-veins.com/wow-forever/spells/8989) and [Inferno](https://db.icy-veins.com/wow-forever/spells/19695). The last three can also use a matching readable aura with a valid expiration.
+- The original four profiles have additional logic for [Whitemane's healing](https://db.icy-veins.com/wow-forever/spells/12039), [Detonation](https://db.icy-veins.com/wow-forever/spells/9435), [Whirlwind](https://db.icy-veins.com/wow-forever/spells/8989) and [Inferno](https://db.icy-veins.com/wow-forever/spells/19695). The last three can also use a matching readable aura with a valid expiration.
 - Repeated priority casts require a visible identity and start. No automatic messages, target changes, casts or item use.
 
+## New profiles in 13.0
+
+The 55 additional IDs below extend the original 45. These are reference identities and advisory hints. The tables do not establish that a particular ability will appear or be interruptible in the current game.
+
+| Encounter background | Creature identifiers |
+| --- | --- |
+| [Deadmines](https://www.icy-veins.com/wow-classic/deadmines-dungeon-guide) | [Mr. Smite](https://db.icy-veins.com/wow-forever/npcs/646) |
+| [The Stockade](https://www.icy-veins.com/wow-classic/the-stockade-dungeon-guide) | [Dextren Ward](https://db.icy-veins.com/wow-forever/npcs/1663) · [Targorr the Dread](https://db.icy-veins.com/wow-forever/npcs/1696) · [Bazil Thredd](https://db.icy-veins.com/wow-forever/npcs/1716) |
+| [Shadowfang Keep](https://www.icy-veins.com/wow-classic/shadowfang-keep-dungeon-guide) | [Razorclaw the Butcher](https://db.icy-veins.com/wow-forever/npcs/3886) · [Rethilgore](https://db.icy-veins.com/wow-forever/npcs/3914) · [Wolf Master Nandos](https://db.icy-veins.com/wow-forever/npcs/3927) · [Fenrus the Devourer](https://db.icy-veins.com/wow-forever/npcs/4274) |
+| [Wailing Caverns](https://www.icy-veins.com/wow-classic/wailing-caverns-dungeon-guide) | [Kresh](https://db.icy-veins.com/wow-forever/npcs/3653) · [Skum](https://db.icy-veins.com/wow-forever/npcs/3674) |
+| [Blackfathom Deeps](https://www.icy-veins.com/wow-classic/blackfathom-deeps-dungeon-guide) | [Ghamoo-ra](https://db.icy-veins.com/wow-forever/npcs/4887) · [Gelihast](https://db.icy-veins.com/wow-forever/npcs/6243) |
+| [Gnomeregan](https://www.icy-veins.com/wow-classic/gnomeregan-dungeon-guide) | [Crowd Pummeler 9-60](https://db.icy-veins.com/wow-forever/npcs/6229) · [Electrocutioner 6000](https://db.icy-veins.com/wow-forever/npcs/6235) |
+| [Razorfen Kraul](https://www.icy-veins.com/wow-classic/razorfen-kraul-dungeon-guide) | [Aggem Thorncurse](https://db.icy-veins.com/wow-forever/npcs/4424) · [Death Speaker Jargba](https://db.icy-veins.com/wow-forever/npcs/4428) |
+| [Scarlet Monastery](https://www.icy-veins.com/wow-classic/scarlet-monastery-graveyard-dungeon-guide) | [Houndmaster Loksey](https://db.icy-veins.com/wow-forever/npcs/3974) · [Interrogator Vishas](https://db.icy-veins.com/wow-forever/npcs/3983) · [Azshir the Sleepless](https://db.icy-veins.com/wow-forever/npcs/6490) |
+| [Cathedral](https://www.icy-veins.com/wow-classic/scarlet-monastery-cathedral-dungeon-guide) | [High Inquisitor Fairbanks](https://db.icy-veins.com/wow-forever/npcs/4542) |
+| [Razorfen Downs](https://www.icy-veins.com/wow-classic/razorfen-downs-dungeon-guide) | [Ragglesnout](https://db.icy-veins.com/wow-forever/npcs/7354) · [Tuten'kash](https://db.icy-veins.com/wow-forever/npcs/7355) · [Plaguemaw the Rotting](https://db.icy-veins.com/wow-forever/npcs/7356) · [Mordresh Fire Eye](https://db.icy-veins.com/wow-forever/npcs/7357) · [Glutton](https://db.icy-veins.com/wow-forever/npcs/8567) |
+| [Uldaman](https://www.icy-veins.com/wow-classic/uldaman-dungeon-guide) | [Grimlok](https://db.icy-veins.com/wow-forever/npcs/4854) · [Baelog](https://db.icy-veins.com/wow-forever/npcs/6906) · [Eric "The Swift"](https://db.icy-veins.com/wow-forever/npcs/6907) · [Olaf](https://db.icy-veins.com/wow-forever/npcs/6908) · [Revelosh](https://db.icy-veins.com/wow-forever/npcs/6910) · [Obsidian Sentinel](https://db.icy-veins.com/wow-forever/npcs/7023) · [Ancient Stone Keeper](https://db.icy-veins.com/wow-forever/npcs/7206) · [Ironaya](https://db.icy-veins.com/wow-forever/npcs/7228) · [Galgann Firehammer](https://db.icy-veins.com/wow-forever/npcs/7291) |
+| [Zul'Farrak](https://www.icy-veins.com/wow-classic/zul-farrak-dungeon-guide) | [Witch Doctor Zum'rah](https://db.icy-veins.com/wow-forever/npcs/7271) · [Theka the Martyr](https://db.icy-veins.com/wow-forever/npcs/7272) · [Shadowpriest Sezz'ziz](https://db.icy-veins.com/wow-forever/npcs/7275) · [Hydromancer Velratha](https://db.icy-veins.com/wow-forever/npcs/7795) · [Antu'sul](https://db.icy-veins.com/wow-forever/npcs/8127) |
+| Maraudon | [Princess Theradras](https://db.icy-veins.com/wow-forever/npcs/12201) · [Noxxion](https://db.icy-veins.com/wow-forever/npcs/13282) |
+| [Sunken Temple](https://www.icy-veins.com/wow-classic/sunken-temple-dungeon-guide) | [Jammal'an the Prophet](https://db.icy-veins.com/wow-forever/npcs/5710) · [Ogom the Wretched](https://db.icy-veins.com/wow-forever/npcs/5711) · [Morphaz](https://db.icy-veins.com/wow-forever/npcs/5719) · [Weaver](https://db.icy-veins.com/wow-forever/npcs/5720) · [Dreamscythe](https://db.icy-veins.com/wow-forever/npcs/5721) · [Hazzas](https://db.icy-veins.com/wow-forever/npcs/5722) · [Avatar of Hakkar](https://db.icy-veins.com/wow-forever/npcs/8443) |
+| [Stratholme](https://www.icy-veins.com/wow-classic/stratholme-undead-dungeon-guide) | [Baron Rivendare](https://db.icy-veins.com/wow-forever/npcs/10440) |
+| [Scholomance](https://www.icy-veins.com/wow-classic/scholomance-dungeon-guide) | [Ras Frostwhisper](https://db.icy-veins.com/wow-forever/npcs/10508) |
+| [Magmadar](https://www.icy-veins.com/wow-classic/magmadar-guide-strategy-abilities-loot) | [Magmadar](https://db.icy-veins.com/wow-forever/npcs/11982) |
+| [Lucifron](https://www.icy-veins.com/wow-classic/lucifron-guide-strategy-abilities-loot) | [Lucifron](https://db.icy-veins.com/wow-forever/npcs/12118) |
+| [Gehennas](https://www.icy-veins.com/wow-classic/gehennas-guide-strategy-abilities-loot) | [Gehennas](https://db.icy-veins.com/wow-forever/npcs/12259) |
+| [Shazzrah](https://www.icy-veins.com/wow-classic/shazzrah-guide-strategy-abilities-loot) | [Shazzrah](https://db.icy-veins.com/wow-forever/npcs/12264) |
+| [Sulfuron](https://www.icy-veins.com/wow-classic/sulfuron-harbinger-guide-strategy-abilities-loot) | [Sulfuron Harbinger](https://db.icy-veins.com/wow-forever/npcs/12098) |
+
+## Additional spell references
+
+[Smite Stomp 6432](https://db.icy-veins.com/wow-forever/spells/6432) · [Crowd Pummel 10887](https://db.icy-veins.com/wow-forever/spells/10887) · [Panic 19408](https://db.icy-veins.com/wow-forever/spells/19408) · [Frenzy 19451](https://db.icy-veins.com/wow-forever/spells/19451) · [Impending Doom 19702](https://db.icy-veins.com/wow-forever/spells/19702) · [Lucifron's Curse 19703](https://db.icy-veins.com/wow-forever/spells/19703) · [Rain of Fire 19717](https://db.icy-veins.com/wow-forever/spells/19717) · [Flame Breath 18435](https://db.icy-veins.com/wow-forever/spells/18435) · [Bellowing Roar 22686](https://db.icy-veins.com/wow-forever/spells/22686) · [Dark Mending 17613](https://db.icy-veins.com/wow-forever/spells/17613) · [Dark Mending 19775](https://db.icy-veins.com/wow-forever/spells/19775) · [Fear 12096](https://db.icy-veins.com/wow-forever/spells/12096) · [Psychic Scream 13704](https://db.icy-veins.com/wow-forever/spells/13704) · [Sleep 8399](https://db.icy-veins.com/wow-forever/spells/8399) · [Deep Sleep 9256](https://db.icy-veins.com/wow-forever/spells/9256)
+
+A matched, unexpired event can add a warning for Smite Stomp, Crowd Pummel, Frenzy, Impending Doom, Rain of Fire or Flame Breath. Panic, Lucifron's Curse and Bellowing Roar have separate cast reminders. The healing and control catalogs can also recognize additional spell IDs. A backup cue is local and sends nothing to your group.
+
 ## Client checks
+
+The 13.0 Armory uses the client [item API](https://raw.githubusercontent.com/Gethe/wow-ui-source/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/ItemDocumentation.lua), [tooltip info](https://raw.githubusercontent.com/Gethe/wow-ui-source/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/TooltipInfoDocumentation.lua) and [tooltip handler](https://raw.githubusercontent.com/Gethe/wow-ui-source/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua) when available. A supported item, public fields, usable damage lines and matching combat sample are required.
+
 
 The tested installation targets WoW Forever 1.60.1.71619, interface 16001. The pinned UI source describes [GetRealZoneText](https://raw.githubusercontent.com/Gethe/wow-ui-source/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/ZoneScriptDocumentation.lua), [UnitLevel and UnitIsTapDenied](https://raw.githubusercontent.com/Gethe/wow-ui-source/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua). The [party utilities](https://raw.githubusercontent.com/Gethe/wow-ui-source/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_FrameXMLUtil/PartyUtil.lua) illustrate group checks. Offline tests use mocked access, including missing or opaque readings. These declarations and references do not establish live addon access.

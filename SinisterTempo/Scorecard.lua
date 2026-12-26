@@ -94,6 +94,7 @@ function ns.ScoreDecision(s,key,reason,now)
     -- resources have actually changed. A delayed echo is not a new cue.
     if waiting and (s.cp~=waiting.cp or s.energy~=waiting.energy or waiting.cooldown and key~=waiting.previous) then
         if ns.VirtuosoForecast then ns.VirtuosoForecast(waiting.key,key) end
+        if not waiting.pull.mixed then ns.MaestroForecast(waiting.pull.key,waiting.key,key) end
         if not waiting.shadow then
             increment("tested")
             if key==waiting.key then increment("agreed") end

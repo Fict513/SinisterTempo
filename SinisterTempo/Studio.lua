@@ -194,14 +194,15 @@ function pages.shareView(p)
 end
 ns.ApexPages(pages,tile)
 ns.VirtuosoPages(pages,tile)
+ns.MaestroPages(pages,tile)
 local function show(p)
     if not p:IsShown() or InCombatLockdown() then return end
     local w,h=UIParent:GetWidth(),UIParent:GetHeight()
     if w and h and w>8 and h>8 then p:SetScale(math.min(1,(w-8)/706,(h-8)/486)) end
     ui.begin(p)
     ui.icon(p,24,12,44,"Interface\\AddOns\\SinisterTempo\\Media\\Badge.tga")
-    text(p,79,15,384,"Sinister Tempo   /   Virtuoso","gold",21,37)
-    text(p,468,22,100,"12.0","muted",13,24,"RIGHT")
+    text(p,79,15,384,"Sinister Tempo   /   Maestro","gold",21,37)
+    button(p,"maestroHome",435,18,139,"Maestro   13.0","maestro",p.page=="maestroView")
     button(p,"close",586,18,95,L.closeView,function() p:Hide() end)
     for i,k in ipairs(tabs) do
         local tab=k
@@ -248,7 +249,7 @@ function ns.OpenStudio(cmd,code)
         ns.studio=p
     end
     local p=ns.studio
-    p.page=ns.VirtuosoViews[cmd] or cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
+    p.page=ns.MaestroViews[cmd] or ns.VirtuosoViews[cmd] or cmd=="apex" and "apexView" or cmd=="lab" and "labView" or cmd=="ghost" and "ghostView" or cmd=="reportcode" and "reportView" or cmd=="wizard" and "setupView" or (cmd=="import" or cmd=="export") and "shareView" or "sessionView"
     p.notice,p.preview,p.draft=nil,nil,nil
     if p.page=="shareView" then p.box:SetText(cmd=="export" and ns.ExportSettings() or code or "") end
     p:Show()

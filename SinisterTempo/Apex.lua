@@ -174,6 +174,7 @@ function ns.ApexKill(p,now)
         if a.xp and now-a.xp.at>=0 and now-a.xp.at<=.65 then
             row.xp,row.ambiguous=a.xp.value,a.xp.ambiguous
         end
+        row.route=ns.db.maestro and ns.db.maestro.route
         a.pending=row
     elseif p.key:match("/party$") then
         if p.beforePack then
@@ -252,6 +253,12 @@ function ns.BossCast(s,id,name,ends)
     if not b or not ends or ends/1000<=GetTime() then return end
     if b.spell==id and id then
         s.mechanic=b.warning
+    elseif b==bosses[11982] and id==19408 then
+        s.bossObserved="Panic · prepare for fear"
+    elseif b==bosses[12118] and id==19703 then
+        s.bossObserved="Curse · check Energy cost"
+    elseif b==bosses[10184] and id==22686 then
+        s.bossObserved="Roar · watch the floor"
     elseif b.heal and ns.IsHealingCast(name,id) then
         s.mechanic="Whitemane · heal"
         s.bossHeal=true
@@ -439,11 +446,13 @@ function ns.ApexHide()
 end
 function ns.ApexLabel(s)
     local a=state
+    if s.askKick and not s.defense and (s.extraRisk or s.cleaveWindow or s.riskTime) then return "Adds + cast · request backup Kick",true end
     if s.askKick and not s.defense then return "Kick unavailable · call for backup",true end
     if s.confidence=="Priority" then
         if s.repeatCast and s.interruptible and not s.defense and not s.bossHeal then
             return (s.healing and "Heal" or "Danger").." · seen "..s.repeatCast.." times",true
         end
+        if s.defense and s.askKick then return "Defend · request backup Kick",true end
         if s.defense and s.potion and not s.interruptible then return "Defense · potion ready",true end
         return s.bossHeal and "Priority · stop the heal" or s.insight,true
     end
@@ -460,6 +469,7 @@ function ns.ApexLabel(s)
     if s.packReserve or s.saveForNext then return "Save burst for next pull" end
     if s.bossObserved then return s.bossObserved,true end
     if s.boss then return s.boss.hint end
+    if s.playbookCue and not s.extraRisk then return s.playbookCue end
     if s.model and s.model.weights and ns.db.layoutMode=="apex" and s.pace=="closing" then
         return fmt("%s · %d pulls",s.confidence,s.model.weights.n)
     end

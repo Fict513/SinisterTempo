@@ -120,6 +120,7 @@ local function collect(record,elapsed)
         end
         if total>0 and total<1e12 then
             if ns.ApexPoison then ns.ApexPoison(record.key,poison,total) end
+            if ns.PlaybookMeter then ns.PlaybookMeter(record.key,record.start,elapsed,total) end
             meterFights=meterFights+1
             poisonDamage,meterDamage=poisonDamage+poison,meterDamage+total
         end

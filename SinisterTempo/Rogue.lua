@@ -1,4 +1,5 @@
 local _, ns = ...
+local pcall,type,ipairs=pcall,type,ipairs
 local energy, combo = Enum.PowerType.Energy, Enum.PowerType.ComboPoints
 
 -- Ascending spell ranks in the Forever spellbook. Only emit a known rank.
@@ -19,9 +20,11 @@ local ranks = {
 
 -- Never interpret a potentially restricted value until both checks have passed.
 -- The only opaque data path is the direct transfer to native bars below.
+-- Keep references to the client predicates. Each individual value is
+-- tested anew, including repeated reads during the same frame.
+local secret,access,tableAccess=issecretvalue,canaccessvalue,canaccesstable
 local function readable(v)
-    if not issecretvalue or issecretvalue(v) then return false end
-    return v == nil or (canaccessvalue and canaccessvalue(v))
+    return secret and not secret(v) and (v==nil or (access and access(v)))
 end
 
 local function inspectable(t)
@@ -31,18 +34,20 @@ end
 local function get(fn, ...)
     if not fn then return nil end
     local ok, value = pcall(fn, ...)
-    if ok and readable(value) then return value end
+    if ok and secret and access and not secret(value) and access(value) then return value end
     return nil
 end
 
--- get has already applied both access checks, including to table roots.
+-- Use the same guarded read for numeric values.
 local function getNumber(fn,...)
-    local v=get(fn,...)
-    if type(v)=="number" then return v end
+    if not fn then return end
+    local ok,v=pcall(fn,...)
+    if ok and secret and access and not secret(v) and access(v) and type(v)=="number" then return v end
 end
-local function getTable(fn,...)
-    local t=get(fn,...)
-    if type(t)=="table" and canaccesstable and canaccesstable(t) then return t end
+local function getTable(fn,id)
+    if not fn then return end
+    local ok,t=pcall(fn,id)
+    if ok and secret and access and tableAccess and not secret(t) and access(t) and type(t)=="table" and tableAccess(t) then return t end
 end
 
 -- Only a successful query returning no cast confirms the player is idle.
@@ -179,6 +184,7 @@ function ns.SpellLoaded(id, success)
 end
 
 function ns.RefreshBook()
+    secret,access,tableAccess=issecretvalue,canaccessvalue,canaccesstable
     local book = { known = {}, labels = {}, icons = {}, order = {}, rankTrusted={}, sliceAuras = {} }
     ns.book = book
     if IsInInstance then
@@ -272,13 +278,29 @@ end
 -- historical durations need an independent affirmative access check.
 local function ready(id,key)
     local cd = getTable(C_Spell.GetSpellCooldown, id)
-    if not cd or not readable(cd.isActive) or not readable(cd.isEnabled) then return end
-    if cd.isEnabled == false then return false end
-    if cd.isActive == true then
-        if cd.isEnabled==true then ns.MeasureActiveCooldown(key,id,cd) end
-        return false,cd.isEnabled==true
+    if not cd then return end
+    local active,enabled=cd.isActive,cd.isEnabled
+    if secret(active) or not access(active) or secret(enabled) or not access(enabled) then return end
+    if enabled==false then return false end
+    if active==true then
+        if enabled==true then ns.MeasureActiveCooldown(key,id,cd) end
+        return false,enabled==true
     end
-    if cd.isEnabled == true and cd.isActive == false then return true end
+    if enabled==true and active==false then return true end
+end
+
+-- For optional cooldowns an explicit lockout rules out the action on
+-- its own. Avoid reading two more fields that cannot change that result.
+local function optional(s,key)
+    local id=s.known[key]
+    if not id then return end
+    s.cooldownChecks=(s.cooldownChecks or 0)+1
+    local status=ready(id,key)
+    s.ready[key]=status
+    if status==false or not C_Spell.IsSpellUsable then return end
+    local ok,usable,low=pcall(C_Spell.IsSpellUsable,id)
+    if ok and readable(usable) then s.usable[key]=usable end
+    if ok and s.usable[key]~=true and readable(low) then s.low[key]=low end
 end
 
 local function check(s, key, cooldown)
@@ -287,7 +309,7 @@ local function check(s, key, cooldown)
     if C_Spell.IsSpellUsable then
         local ok, usable, low = pcall(C_Spell.IsSpellUsable, id)
         if ok and readable(usable) then s.usable[key] = usable end
-        if ok and readable(low) then s.low[key] = low end
+        if ok and s.usable[key]~=true and readable(low) then s.low[key] = low end
     end
     if cooldown and (s.usable[key] ~= false or s.low[key]) then
         s.cooldownChecks=(s.cooldownChecks or 0)+1
@@ -299,13 +321,23 @@ end
 
 local function energyCost(id)
     if not id then return end
-    local costs = getTable(C_Spell.GetSpellPowerCost, id)
+    local costs=getTable(C_Spell.GetSpellPowerCost,id)
     if not costs then return end
-    for _, row in ipairs(costs) do
-        if inspectable(row) and number(row.type) == energy and readable(row.hasRequiredAura)
-            and (row.hasRequiredAura or number(row.requiredAuraID) == 0) then
-            -- The full cost can include optional resources.
-            return number(row.minCost)
+    -- The root check confirmed all three predicates are available. Test
+    -- each child separately before using it, including the aura flags.
+    local hidden,allowed=secret,access
+    for j=1,#costs do
+        local row=costs[j]
+        if not hidden(row) and allowed(row) and type(row)=="table" and tableAccess(row) then
+            local kind,aura=row.type,row.hasRequiredAura
+            if not hidden(kind) and allowed(kind) and kind==energy and not hidden(aura) and allowed(aura) then
+                local required=row.requiredAuraID
+                if aura or (not hidden(required) and allowed(required) and required==0) then
+                    local price=row.minCost
+                    if not hidden(price) and allowed(price) and type(price)=="number" then return price end
+                    return nil
+                end
+            end
         end
     end
 end
@@ -784,6 +816,9 @@ local function finishKick(s,previousSwitch,previousKick,planning)
         s.kickDelay=ns.EnergyDelay(s,s.kickCost)
         forecastKick(s,previousKick,GetTime())
         if s.castEnd then s.castLeft=s.castEnd-GetTime() end
+        local delay=s.kickRemaining or s.kickDelay
+        if s.groupCast and delay and s.castLeft and s.castLeft>0
+            and delay+(s.kickMargin or s.config.margin)>=s.castLeft then s.askKick=true end
     end
     if s.inspectPlates and s.ready.kick and (s.usable.kick or s.kickDelay) then
         nearbyHeal(s,s.known.kick,previousSwitch)
@@ -791,10 +826,19 @@ local function finishKick(s,previousSwitch,previousKick,planning)
 end
 
 function ns.Snapshot(previousSwitch,previousKick)
+    secret,access,tableAccess=issecretvalue,canaccessvalue,canaccesstable
     local cfg, book = ns.RotationConfig(), ns.book
     local k = book.known
-    local s = {config=cfg, known=k, usable={}, ready={}, low={}, boot=book.boot, hasDagger=book.hasDagger,
-               shankGain=book.shankGain, shankMinGain=book.shankMinGain, short=ns.ShortFight(cfg, book)}
+    -- Let Lua size the hot tables once. Nil still means unknown for every
+    -- observation. These are new tables even on consecutive Energy events.
+    local s = {config=cfg,known=k,boot=book.boot,hasDagger=book.hasDagger,
+        usable={strike=nil,backstab=nil,slice=nil,evis=nil},
+        ready={kick=nil,shank=nil,blade=nil,riposte=nil,cold=nil,rush=nil},low={},
+        shankGain=book.shankGain,shankMinGain=book.shankMinGain,short=ns.ShortFight(cfg,book),
+        valid=nil,pause=nil,stealth=nil,melee=nil,energy=nil,maximum=nil,cp=nil,
+        regen=nil,sliceLeft=nil,sliceExpires=nil,context=nil,pace=nil,planExpiry=nil,
+        lifetime=nil,typical=nil,environment=nil,chain=nil,holdBurst=nil,targetHP=nil,
+        cost=nil,regenChecked=nil,checkedBuilders=nil,checkedEvis=nil,cooldownChecks=nil}
     local missing
     s.valid,s.pause,missing=ns.ValidTarget()
     if not s.valid then
@@ -912,12 +956,12 @@ function ns.Snapshot(previousSwitch,previousKick)
         check(s, "slice")
     end
     check(s, "evis")
-    check(s, "riposte", true)
-    if s.energy or cfg.assist then check(s, "shank", true) end
+    optional(s,"riposte")
+    if s.energy or cfg.assist then optional(s,"shank") end
     if s.context~="dying" and not s.holdBurst then
-        if ns.BladeAllowed(cfg) then check(s, "blade", true) end
-        if cfg.burst and cfg.rush then check(s, "rush", true) end
-        if cfg.burst and cfg.cold then check(s, "cold", true) end
+        if ns.BladeAllowed(cfg) then optional(s,"blade") end
+        if cfg.burst and cfg.rush then optional(s,"rush") end
+        if cfg.burst and cfg.cold then optional(s,"cold") end
     end
     local maintaining = s.sliceLeft and s.sliceLeft > 0
     local finish = s.cp and k.evis and ns.FinishAt(s)
@@ -958,7 +1002,7 @@ function ns.Snapshot(previousSwitch,previousKick)
         s.checkedEvis = true
     elseif maintaining and s.regen and s.regen > 0 then
         local builder = ns.Builder(s)
-        s.cost = {slice=energyCost(k.slice)}
+        s.cost = {slice=energyCost(k.slice),strike=nil,backstab=nil,evis=nil}
         -- During the final reserve, only a fully funded spare builder
         -- can affect the decision. No damage cooldown is considered.
         local reserve = s.cp and s.cp>0 and s.sliceLeft<=2

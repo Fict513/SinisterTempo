@@ -5,6 +5,7 @@ local _, ns = ...
 -- Reserve the final two seconds for the refresh unless both the last
 -- builder and the renewal are funded and there is time to use them.
 local actionTime = 1
+local max,min=math.max,math.min
 local function margin(s) return s.config.margin or 0.3 end
 ns.poolUntil = actionTime
 ns.renewalSlack = 0.10
@@ -26,6 +27,7 @@ function ns.Builder(s)
 end
 
 function ns.FinishAt(s)
+    if s.planThreshold then return s.planThreshold end
     -- Short and Leveling default to the saved threshold. Normal / Long
     -- uses an early two-point spend in place of its usual four or five.
     if s.pace=="closing" and s.config.fight=="long" then return 2 end
@@ -41,6 +43,13 @@ local function forecast(s, builder, spend, lead, first, second, beforeShank, all
     if not builder or not c or not c[builder] or not c.slice or not rate or rate <= 0
        or not energy or (spend and not c.evis) or (lead and lead ~= "shank" and not c[lead])
        or not (s.usable[builder] or s.low[builder]) then return end
+    -- Most renewals have just a builder and Slice. Their two deadlines
+    -- are the end of the builder's action and funding the combined cost.
+    if not (lead or first or spend) then
+        local cost=c[builder]
+        local ends=max(0,(cost-energy)/rate)+actionTime
+        return max(s.cp==0 and 0 or 2,max(ends,(cost+c.slice-energy)/rate)+(s.config.margin or .3)+(s.renewBuffer or 0))
+    end
     local elapsed, paid = 0, 0
     if lead == "shank" then
         if not s.shankGain then return end
@@ -53,7 +62,7 @@ local function forecast(s, builder, spend, lead, first, second, beforeShank, all
         end
     elseif lead then
         paid = c[lead]
-        elapsed = math.max(0, (paid-energy)/rate) + actionTime
+        elapsed = max(0, (paid-energy)/rate) + actionTime
     end
     if first then
         -- Count one guaranteed point per builder. No bonus points or
@@ -65,19 +74,19 @@ local function forecast(s, builder, spend, lead, first, second, beforeShank, all
             if wait<=0 or wait+(s.waitBuffer or 0)>margin(s)+1e-9 then return end
         end
         paid = paid + c[first]
-        elapsed = math.max(elapsed, (paid-energy)/rate) + actionTime
+        elapsed = max(elapsed, (paid-energy)/rate) + actionTime
         if second then
             if not c[second] or not (s.usable[second] or s.low[second]) then return end
             paid = paid + c[second]
-            elapsed = math.max(elapsed, (paid-energy)/rate) + actionTime
+            elapsed = max(elapsed, (paid-energy)/rate) + actionTime
         end
     end
     if spend then
         paid = paid + c.evis
-        elapsed = math.max(elapsed, (paid-energy)/rate) + actionTime
+        elapsed = max(elapsed, (paid-energy)/rate) + actionTime
     end
     paid = paid + c[builder]
-    elapsed = math.max(elapsed, (paid-energy)/rate) + actionTime
+    elapsed = max(elapsed, (paid-energy)/rate) + actionTime
     -- Extra headroom applies to the competing Energy forecast, never to
     -- the fixed action floor. A lead spends time before the finisher.
     local reentry
@@ -89,15 +98,15 @@ local function forecast(s, builder, spend, lead, first, second, beforeShank, all
     local needed=paid+c.slice-energy
     local funded=needed/rate
     if allowWait and first and not s.usable[first] and s.previousRegen and s.previousRegen<rate then
-        funded=math.min(funded+margin(s),needed/s.previousRegen)
+        funded=min(funded+margin(s),needed/s.previousRegen)
     end
-    return math.max(spend and (second and 5 or first and 4 or 3) or (s.cp == 0 and 0 or 2),
-        math.max(elapsed, funded) + margin(s) + (reentry or 0))
+    return max(spend and (second and 5 or first and 4 or 3) or (s.cp == 0 and 0 or 2),
+        max(elapsed, funded) + margin(s) + (reentry or 0))
 end
 
 -- Prefer Backstab whenever both paths fit. Keep the dagger finisher
 -- threshold even if the cheaper attack is needed after the finisher.
-local function route(s, spend, lead, beforeShank)
+local function calculateRoute(s, spend, lead, beforeShank)
     local builder = ns.Builder(s)
     local normal = forecast(s, builder, spend, lead, nil, nil, beforeShank)
     if normal and builder == "backstab" and s.known.strike and s.cost.strike
@@ -111,6 +120,16 @@ local function route(s, spend, lead, beforeShank)
         end
     end
     return normal, builder, normal
+end
+
+-- Share only the unmodified renewal within a single observed snapshot.
+-- No action, cost or cooldown is reused across updates.
+local function route(s,spend,lead,beforeShank)
+    if lead or spend or not s.memoPlan then return calculateRoute(s,spend,lead,beforeShank) end
+    if not s.directTime then
+        s.directTime,s.directKey,s.preferredTime=calculateRoute(s,spend)
+    end
+    return s.directTime,s.directKey,s.preferredTime
 end
 
 -- Run only on /stempo explain, against the same public inputs used by the icon.
@@ -138,10 +157,10 @@ function ns.RefreshWindow(s)
     -- Keep the existing conservative cost estimates for incomplete finisher data.
     local spend = spending and (cost.evis or 35) or 0
     local build = cost[builder] or (builder == "backstab" and 60 or 45)
-    local afterSpend = spending and (math.max(0, (spend - energy) / rate) + actionTime) or 0
-    local buildAt = math.max(afterSpend, (spend + build - energy) / rate)
+    local afterSpend = spending and (max(0, (spend - energy) / rate) + actionTime) or 0
+    local buildAt = max(afterSpend, (spend + build - energy) / rate)
     local fundedAt = (spend + build + (cost.slice or 25) - energy) / rate
-    return math.max(spending and 3 or 2, math.max(buildAt + actionTime, fundedAt) + margin(s))
+    return max(spending and 3 or 2, max(buildAt + actionTime, fundedAt) + margin(s))
 end
 
 local function ready(s, key)
@@ -238,7 +257,7 @@ local function refresh(s)
     end
     -- A short pool needs less headroom than a full action. Include the
     -- player's reaction margin and recheck on the next real power event.
-    local pause = math.min(actionTime, math.max(0,s.sliceLeft-ns.poolUntil))
+    local pause = min(actionTime, max(0,s.sliceLeft-ns.poolUntil))
     local income = s.regen and s.regen>0 and s.regen*(pause+margin(s)) or 10
     if pause>0 and s.energy and s.maximum and s.usable.slice and s.energy+income<=s.maximum then
         -- Fill an otherwise idle action only if the refresh can still fit.
@@ -255,7 +274,7 @@ local function reserve(s, key)
     local c = s.cost
     if not s.short and s.known.slice and s.cp and s.cp > 0 and s.sliceLeft
        and c and c[key] and c.slice and s.energy and s.regen and s.regen > 0 then
-        return math.max(2, (c[key] + c.slice - s.energy) / s.regen + margin(s) + (s.renewBuffer or 0))
+        return max(2, (c[key] + c.slice - s.energy) / s.regen + margin(s) + (s.renewBuffer or 0))
     end
 end
 
@@ -272,6 +291,9 @@ end
 -- the cheaper possible future builder to test feasibility. Prefer Backstab
 -- now whenever it leaves a viable path. Recheck after every action.
 function ns.BuildTimes(s, key, allowWait)
+    if not key and s.memoPlan and s.buildTime then
+        return s.buildTime,nil,s.buildKey,s.preferredBuild,s.buildPoints
+    end
     local c, left = s.cost, s.sliceLeft
     if s.short or not s.known.slice or not s.known.evis or not left or not s.cp
        or not (s.usable.evis or s.low.evis) or not c or not c.evis or (key and not c[key]) then return end
@@ -291,6 +313,9 @@ function ns.BuildTimes(s, key, allowWait)
     if cheap ~= first then preferred = forecast(s, cheap, true, nil, first, second) end
     local nextKey = preferred and left > preferred and first or cheap
     local delayed = key and forecast(s, cheap, true, key, cheap, second)
+    if s.memoPlan and not key and s.usable[first] and (first~="backstab" or s.usable.strike) then
+        s.buildTime,s.buildKey,s.preferredBuild,s.buildPoints=direct,nextKey,preferred,steps
+    end
     return direct, delayed, nextKey, preferred, steps
 end
 
@@ -300,7 +325,7 @@ local function shortDelay(s,energy,buffer)
     local cost=s.cost and s.cost.evis
     if not cost or not energy or not s.regen or s.regen<=0
        or (s.maximum and cost>s.maximum) then return end
-    local wait=math.max(0,(cost-energy)/s.regen)
+    local wait=max(0,(cost-energy)/s.regen)
     if wait+(buffer or 0)<=margin(s)+1e-9 then return wait end
 end
 
@@ -362,14 +387,14 @@ function ns.ShortEnergyAfter(s,key)
     if not cost or not s.cost.evis or not s.usable[key] or not (s.usable.evis or s.low.evis)
        or not s.regen or s.regen<=0 or not s.energy or not s.maximum
        or cost<0 or s.cost.evis<0 or s.energy<cost then return false end
-    local after=math.min(s.maximum,s.energy-cost+actionTime*s.regen)
+    local after=min(s.maximum,s.energy-cost+actionTime*s.regen)
     local second
     if s.cp and s.cp==ns.FinishAt(s)-2 then
         second=cost
         if key=="backstab" and s.known.strike and s.usable.strike and s.cost.strike
             and s.cost.strike>=0 and s.cost.strike<second then second=s.cost.strike end
         if after<second then return false end
-        after=math.min(s.maximum,after-second+actionTime*s.regen)
+        after=min(s.maximum,after-second+actionTime*s.regen)
     end
     local buffer=s.previousBuilder==key and 0 or s.finishBuffer
     local wait=shortDelay(s,after,buffer)
@@ -418,9 +443,9 @@ local function canRenew(s, key)
     if not key or not s.known[key] or not c or not c[key] or not c.slice
        or not s.energy or not s.regen or s.regen <= 0 then return end
     local rate=s.routeRegen or s.regen
-    local wait = math.max(0, (c[key]-s.energy)/rate)
+    local wait = max(0, (c[key]-s.energy)/rate)
     if not s.usable[key] and not (s.low[key] and wait > 0 and wait+(s.waitBuffer or 0)<=margin(s)+1e-9) then return end
-    local needed=math.max(wait+actionTime, (c[key]+c.slice-s.energy)/rate)+margin(s)
+    local needed=max(wait+actionTime, (c[key]+c.slice-s.energy)/rate)+margin(s)
     return needed+(s.renewBuffer or 0)<=s.sliceLeft
 end
 
@@ -485,7 +510,10 @@ function ns.NextBoundary(s, key, reason, detail)
         end
         if key=="cold" then window = nearer(left, window, coldWindow(s)) end
         if s.cp == 0 then window = nearer(left, window, 2 * actionTime + margin(s)) end
-        if key == "backstab" then window = nearer(left, window, forecast(s, key, false)) end
+        if key == "backstab" then
+            local direct=s.memoPlan and s.snapshotBuilder==key and s.preferredTime
+            window = nearer(left, window, direct or forecast(s, key, false))
+        end
         return window
     end
     if (key == "shank" or detail=="SPARE") and left > (actionTime + margin(s)) then return (actionTime + margin(s)) end
@@ -525,7 +553,7 @@ local function closingMove(s)
     local key=spend and "evis" or ns.Builder(s)
     local price=spend and s.closeSpend or (not spend and s.closeCost)
     if not key or not price or not (price>0 and price<=s.maximum) then return end
-    local wait=(ns.TickWait and ns.TickWait(s.model,price-s.energy)) or math.max(0,(price-s.energy)/s.regen)
+    local wait=(ns.TickWait and ns.TickWait(s.model,price-s.energy)) or max(0,(price-s.energy)/s.regen)
     local buffer=margin(s)
     if spend then
         if s.usable.evis and wait==0 then return "evis","SPEND","ADAPT_CLOSE" end
@@ -537,7 +565,7 @@ local function closingMove(s)
         -- Prefer the cheaper builder only when it unlocks a finish or when
         -- the preferred strike cannot be paid for before the estimated kill.
         local function fitsAfter(cost)
-            return math.max(actionTime,(cost+s.closeSpend-s.energy)/s.regen)+buffer<s.lifetime
+            return max(actionTime,(cost+s.closeSpend-s.energy)/s.regen)+buffer<s.lifetime
         end
         if (s.low.backstab and wait+buffer>=s.lifetime)
            or (finish-cp==1 and s.closeSpend and s.closeSpend>0 and s.closeSpend<=s.maximum
@@ -748,7 +776,11 @@ function ns.Choose(s)
         return "blade", "HASTE"
     end
     -- Do not assume Adrenaline Rush will change the observed regen rate.
-    local via, _, bonus = ns.ShankWindow(s)
+    local via, bonus
+    if s.ready.shank then
+        local window,_,extra=ns.ShankWindow(s)
+        via,bonus=window,extra
+    end
     if via then return "shank","ENERGY",bonus and "BOOT_WINDOW" or "SHANK_WINDOW" end
     if (blade or parry) and cp and cp < ns.FinishAt(s) then
         for _, key in ipairs(opportunities) do

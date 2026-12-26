@@ -1,0 +1,17 @@
+local w,ns,m=dofile("tests/maestro130client.lua")()
+assert(w.hooks==0)
+w.command("armory on")
+assert(w.hover()==0)
+w.gear()
+assert(w.hooks==1 and w.hover()==4 and w.lines[2]:match("DPS"))
+local a=m.armory
+assert(a.significant and a.dps>0 and a.confidence and a.seconds)
+assert(w.hover()==4 and m.armory==a)
+w.command("armory off")
+assert(w.hover()==0 and not m.armory)
+w.command("armory on")
+assert(w.hooks==1)
+w.combat=true
+assert(w.hover()==0)
+w.clean()
+print("Maestro tooltip checks passed.")

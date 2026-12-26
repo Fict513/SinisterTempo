@@ -159,9 +159,10 @@ end
 -- Internal fast path. Both callers checked the cooldown table and its
 -- two public active/enabled flags for this exact combat snapshot.
 function ns.MeasureActiveCooldown(key,id,info)
-    if not active[key] or not C_Secrets or read(C_Secrets.ShouldSpellCooldownBeSecret,id)~=false then return end
+    if not active[key] or not C_Secrets or not plain(info.isOnGCD) or info.isOnGCD~=false then return end
+    if read(C_Secrets.ShouldSpellCooldownBeSecret,id)~=false then return end
     -- Only an explicitly public, non-GCD duration with ordinary playback rate.
-    if not plain(info.isOnGCD) or info.isOnGCD~=false or number(info.modRate,1,1)~=1 then return end
+    if number(info.modRate,1,1)~=1 then return end
     local duration=number(info.duration,10,1800)
     if duration then cd[key]=duration end
 end

@@ -448,6 +448,8 @@ local function update()
     if s.valid and s.known and s.usable and s.low then s.snapshotBuilder=ns.Builder(s) end
     ns.PrepareOptimizer(s,not freshChoice and displayed,not freshChoice and lastKey,decidedAt)
     ns.MomentumContext(s,decidedAt)
+    s.memoPlan=not s.short and s.known.slice and not s.model
+    if s.memoPlan then s.planThreshold=ns.FinishAt(s) end
     local key, reason, detail = ns.Choose(s)
     if s.model then key,reason,detail=ns.RefineChoice(s,key,reason,detail) end
     key,reason,detail=ns.Coordinate(s,key,reason,detail,decidedAt)
@@ -509,10 +511,12 @@ local function update()
     -- Re-entry margins decide a close choice once. Schedule the selected
     -- action and explain its timing using the observed costs and rate.
     if not s.short and s.known.slice then
+        if s.spendBuffer or s.renewBuffer or s.cooldownBuffer or s.previousRegen or s.waitBuffer or s.routeRegen then s.memoPlan=nil end
         s.spendBuffer,s.renewBuffer,s.cooldownBuffer=nil,nil,nil
         s.previousRegen,s.waitBuffer,s.routeRegen=nil,nil,nil
     end
     schedule(s, key, reason, detail)
+    s.memoPlan,s.planThreshold=nil,nil
     lastKey, lastReason, lastDetail = key, reason, detail
     displayed = s
     if reason=="INTERRUPT" and s.healing and not sounded then
@@ -526,6 +530,8 @@ local function update()
     ns.ApexDecision(s,key,reason,decidedAt)
     ns.ScoreDecision(s,key,reason,decidedAt)
     if ns.TrialDecision then ns.TrialDecision(s,key,reason,decidedAt) end
+    if ns.PlaybookDecision then ns.PlaybookDecision(s,key,reason,decidedAt) end
+    ns.MaestroDecision(s,key,reason,decidedAt)
     ns.CountForecast(s)
     ns.WatchDecision(s,key,reason,decidedAt)
     ns.ObserveCue(s,reason,key,decidedAt)
@@ -836,6 +842,7 @@ function ns.Why()
         if s.holdBurst and (lastReason=="BUILD" or lastReason=="SPEND" or lastReason=="WAIT") then why=why..(s.saveForNext and (' '..L.longerNext) or s.personalHold and L.learnedHold or L.burstHold) end
         if s.packReserve then why=why.." The next pack has repeatedly taken longer." end
         if s.mechanic then why=why.." "..s.mechanic end
+        if s.playbookReason then why=why.." "..s.playbookReason end
         if s.prepull then why=why.." "..L.tacticsOpen end
         if s.ccRisk then why=why.." "..L.tacticsCC end
         if s.threatWarning then why=why.." "..L.aggro end
@@ -1128,7 +1135,8 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     -- A power notification is only a request for a fresh snapshot. The
     -- frame already filters it to the player. No history consumes this event.
     if event=="UNIT_POWER_UPDATE" then
-        if started and (refreshBook or ns.db.enabled or ns.db.unlocked) then queue() end
+        if queued then energyOnly=nil
+        elseif started and (refreshBook or ns.db.enabled or ns.db.unlocked) then queue() end
         return
     end
     if event=="PLAYER_XP_UPDATE" then
@@ -1145,6 +1153,8 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         if ns.ApexEvent(event,arg) then queue() end
         ns.ScoreEvent(event)
         if ns.TrialEvent then ns.TrialEvent(event,arg) end
+        if ns.PlaybookEvent then ns.PlaybookEvent(event,arg) end
+        ns.MaestroEvent(event)
         ns.OutcomeEvent(event)
     end
     if event=="UNIT_COMBAT" then
@@ -1281,6 +1291,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         local success=ns.PlayerSuccess(arg,third)
         ns.ApexCast(success,displayed,GetTime())
         if ns.TrialCast then ns.TrialCast(success,displayed,GetTime()) end
+        if ns.PlaybookCast then ns.PlaybookCast(success,displayed,GetTime()) end
         ns.DefenseSuccess(success)
         if success and ns.book and success==ns.book.known.kick then
             local bar=ns.CastBar(fourth)
@@ -1338,6 +1349,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         local finished = ns.RecapEnd()
         if finished then ns.ScoreEnd(ns.LastFight()) end
         if ns.TrialEnd then ns.TrialEnd(finished and ns.LastFight() or nil) end
+        if ns.PlaybookEnd then ns.PlaybookEnd(finished and ns.LastFight() or nil) end
         if finished and ns.db.enabled and not outside then
             if ns.db.summary then ns.PrintSummary() end
             if ns.db.coach then ns.PrintCoach() end

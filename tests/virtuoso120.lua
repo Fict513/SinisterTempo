@@ -22,7 +22,7 @@ for id,b in pairs(ns.roster) do
     ns.BossCast(old,12039,"Heal",(w.time-1)*1000)
     assert(not old.bossObserved and not old.mechanic)
 end
-assert(total==45 and not ns.ApexBoss({key="99/32/party"}))
+assert(total==100 and not ns.ApexBoss({key="99/32/party"}))
 local old=ns.CurrentPull
 local state={key="4275/26/party"}
 ns.CurrentPull=function() return state end
@@ -94,4 +94,4 @@ ns.VirtuosoSurvival(risk)
 assert(risk.escapeNow)
 w.event("PLAYER_EQUIPMENT_CHANGED",16)
 assert(not next(ns.virtuoso.scores) and not ns.db.vTiming and w.forbiddenCalls==0)
-print("Virtuoso passed 45 profiles, repeated priority casts, forecast accuracy, timing memory, routes, recovery and privacy.")
+print("Virtuoso passed 100 profiles, repeated priority casts, forecast accuracy, timing memory, routes, recovery and privacy.")
