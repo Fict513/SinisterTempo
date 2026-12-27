@@ -18,6 +18,7 @@ function ns.BladeAllowed(cfg)
 end
 
 function ns.Builder(s)
+    if s.rearBlocked then return s.known.strike and "strike" or nil end
     if s.snapshotBuilder then return s.snapshotBuilder end
     if s.hasDagger~=false and s.config.dagger and s.known.backstab and (s.usable.backstab or s.low.backstab) then
         return "backstab"
@@ -639,6 +640,7 @@ function ns.OpenerOrder(s)
 end
 
 function ns.OpenerAllowed(s,key)
+    if s.rearBlocked and (key=="ambush" or key=="garrote") then return false end
     if key=="ambush" and s.hasDagger==false then return false end
     if key=="cheap" and (s.stunBlocked or s.bossTarget) then return false end
     if key=="garrote" and s.bleedBlocked then return false end
@@ -764,7 +766,7 @@ function ns.Choose(s)
         end
     end
     if not s.valid then return nil, "NO_TARGET" end
-    if s.controlled then return "gouge","CONTROL" end
+    if s.controlled then return s.targetControl and "control" or "gouge","CONTROL" end
     if s.defense and not s.stealth and cfg.survival and ready(s,s.defense) then
         if s.danger==2.5 or s.danger==3.5 then
             return s.defense,"DEFEND",s.defense=="sprint" and "EARLY_ESCAPE" or s.defense=="gouge" and "EARLY_GOUGE" or "PROJECTED_EVASION"
@@ -945,6 +947,8 @@ end
 -- A client suggestion can fill a gap in our data, but cannot override an
 -- observed resource conflict, cooldown, or player preference.
 function ns.AcceptClient(s, key)
+    if s.controlled or key=="feint" or key=="kidney" then return false end
+    if s.rearBlocked and (key=="backstab" or key=="ambush" or key=="garrote") then return false end
     if s.hasDagger==false and key=="backstab" then return false end
     if s.crowded and key=="blade" then return false end
     if s.holdBurst and (key=="blade" or key=="rush" or key=="cold") then return false end

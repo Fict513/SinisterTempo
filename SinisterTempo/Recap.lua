@@ -51,12 +51,14 @@ local ordinary = {
     ["Your character is dead."]=true, ["Dismount to see combat advice."]=true,
     ["Waiting for your cast to finish."]=true, ["Waiting for your channel to finish."]=true,
     ["No learned ability is available for a reminder."]=true,
+    ["Crowd control on target. Avoid damage."]=true,
     ["Gouge is active. Avoid breaking it with damage."]=true,
     ["No valid target."]=true, ["Out of melee range."]=true,
     ["Advice disabled."]=true, ["Preview active."]=true,
 }
 local function pauseLabel(s, reason, detail, cfg)
     if reason=="CONFIRM" then return "Waiting for Energy to update after Kick." end
+    if reason=="CONTROL" and s and s.targetControl then return "Crowd control on target. Avoid damage." end
     if reason=="CONTROL" then return "Gouge is active. Avoid breaking it with damage." end
     if reason=="DISABLED" or (cfg and cfg.enabled==false) then return "Advice disabled." end
     if reason=="TEST" then return "Preview active." end

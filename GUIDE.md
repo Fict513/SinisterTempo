@@ -1,18 +1,35 @@
-# Sinister Tempo 16.1.0 · Detailed guide
+# Sinister Tempo 16.2.0 · Detailed guide
 
 [⬅ Illustrated setup](README.md) · [Offline tests](#offline-test-selection)
 
 A manual PvE rotation advisor for Combat Rogues in WoW Forever. Keep one clear action cue, review the last fight or compare how two strategies perform across similar fights. You choose every target, ability and item.
 
-**[Download Sinister Tempo 16.1.0](https://github.com/Fict513/SinisterTempo/releases/download/v16.1.0/SinisterTempo-16.1.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.1.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
+**[Download Sinister Tempo 16.2.0](https://github.com/Fict513/SinisterTempo/releases/download/v16.2.0/SinisterTempo-16.2.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.2.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
 
-**Prerelease** for interface 16001. All 462 offline Lua suites passed on the packaged copy. The packaged offline benchmark with Auto off measured 30.08 µs per update, above the 25 µs target. In-game checks remain open.
+**Prerelease** for interface 16001. All 465 offline Lua suites passed on the packaged copy. The packaged offline benchmark with Auto off measured 31.33 µs per update, above the 25 µs target. In-game checks remain open.
 
 ## Install and start
 
 1. Close the game. Extract the linked addon ZIP into `World of Warcraft\_forever_\Interface\AddOns`. GitHub's automatic source archives add an extra wrapper.
 2. Confirm the manifest is at `AddOns\SinisterTempo\SinisterTempo.toc`, then launch the game and enable Sinister Tempo on your Rogue.
-3. Run `/stempo check` and confirm **16.1.0**. Use `/stempo cadence` to open the dashboard or `/stempo onboarding` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
+3. Run `/stempo check` and confirm **16.2.0**. Use `/stempo cadence` to open the dashboard or `/stempo onboarding` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
+
+## Position, crowd control and utility
+
+**Two protections start on.** A separate utility cue is optional. Change these in the addon's Settings or use the commands below between fights. Each one accepts `on`, `off` or `status`. Use `/stempo why` for the current explanation.
+
+| What appears | What to do | Setting |
+| --- | --- | --- |
+| **Reposition behind target** | If Backstab, Ambush or Garrote fails because of your position, move behind the enemy or use the displayed alternative. The first pause lasts two seconds. Another failure within 12 seconds pauses rear moves for five seconds. | `/stempo flank on` |
+| **Hold · Crowd control** | Stop your attacks or select a different enemy. Damage could break an effect such as Sap, Polymorph, Blind, Gouge, Freezing Trap, Shackle Undead, Hibernate or Seduction. The addon cannot stop an auto-attack. | `/stempo ccguard on` |
+| **May flee · Kidney Shot** | A normal humanoid attacking you solo in the open world has 25% health or less. If it starts to run, decide whether to spend combo points to stun it. Some humanoids never flee. | `/stempo utility on` |
+| **Aggro · Feint** | You are in a group and an enemy is targeting you with high threat. Consider reducing your threat with Feint. The main move stays visible. | `/stempo utility on` |
+
+A new target or a successful rear attack clears the position delay. A position error must match the client's localized message while the corresponding move is displayed. The addon cannot see your facing. It rechecks your usual priorities after the delay.
+
+The hold checks up to 12 harmful effects on your current PvE target and ends on aura removal or a confirmed expiry. Incomplete, private or missing data can hide these warnings. Always check the target yourself.
+
+Utility hints require a learned, ready, affordable move in range. They appear only alongside builder advice, including a wait for a builder. Interrupts, defenses, control and finishers take priority. The controls are independent of `/stempo auto`. Turning off a cue leaves the underlying spell and key binding alone.
 
 ## Automatic Fight Advice
 
@@ -270,9 +287,13 @@ Apex recognizes Whitemane, Doan, Herod and Baron Geddon. Encounter hints depend 
 
 ## Offline test selection
 
-The repository includes 334 standalone Lua suites and six test helpers for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
+The repository includes 338 standalone Lua suites and six test helpers for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
 
 ```sh
+lua5.1 tests/flank162.lua
+lua5.1 tests/control162.lua
+lua5.1 tests/utility162.lua
+lua5.1 tests/settings.lua
 lua5.1 tests/automatic161.lua
 lua5.1 tests/autohistory161.lua
 lua5.1 tests/cadence160budget.lua
@@ -297,4 +318,4 @@ lua5.1 tests/engine100.lua
 lua5.1 tests/switch.lua
 ```
 
-**ZIP SHA-256** `5438F8CDF2244685579DB68BB24316F5E902C8FFB9E5EC65B30CAE21DC1555BD`
+**ZIP SHA-256** `F946E0783175B04A805858AA818D9EC466E5A266F7A90EAA24D5C779B91263F4`

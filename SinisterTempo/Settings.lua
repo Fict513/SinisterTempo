@@ -1,6 +1,7 @@
 local addonName, ns = ...
 local L = ns.L
 local defaults = {
+    flank=true, ccguard=true, utility=false,
     autoMode=false, bossStrategy="inherit", packStrategy="inherit", levelStrategy="inherit", levelDirect=false, adaptive=true, autoFinish=false, goal="xp", simRecord=false, opener="auto",
     enabled = true, strategy = "balanced", preset = "normal", cleave = false, fight = "long", burst = false, dagger = false,
     assist = true, resources = true, unlocked = false, summary = false, coach = false, saveHistory = false,
@@ -14,8 +15,8 @@ local defaults = {
 local combatOptions = {adaptive=true,autoFinish=true,opener=true,bossStrategy=true, packStrategy=true, levelStrategy=true, levelDirect=true, strategy=true, enabled=true, preset=true, cleave=true, fight=true, burst=true, dagger=true,
                   threshold=true, blade=true, rush=true, cold=true, margin=true, kick=true, kickPredict=true}
 local sections = {
-    {"rotation","enabled","setup","preset","autoMode","strategy","bossStrategy","packStrategy","levelStrategy","levelDirect","adaptive","autoFinish","goal","opener","fight","cleave","dagger","threshold","margin"},
-    {"cooldowns","burst","blade","rush","cold","kick","kickPredict","levelKick","healSound","survival","poisonReminder"},
+    {"rotation","enabled","setup","preset","autoMode","flank","ccguard","strategy","bossStrategy","packStrategy","levelStrategy","levelDirect","adaptive","autoFinish","goal","opener","fight","cleave","dagger","threshold","margin"},
+    {"cooldowns","burst","blade","rush","cold","kick","kickPredict","levelKick","healSound","survival","utility","poisonReminder"},
     {"appearance","layoutMode","style","size","scale","resources","motion","smooth","highlights","marker","timers","urgency","keyhints","prediction","warning","contrast","opacity","idleopacity","unlocked"},
     {"diagnostics","assist","summary","coach","saveHistory","simRecord","trainer"},
 }
@@ -306,6 +307,7 @@ local function help()
     say("Overrides   /stempo strategy boss/pack/level balanced/cleave/finish/inherit")
     say("Leveling   /stempo leveling auto/direct   Cooldowns   /stempo hold burst/on/off")
     say(L.autoHelp)
+    say(L.tacticsHelp162)
     say("Cadence   /stempo cadence   clocks   rotations   optimize   pace   watch   audit   cockpit")
     say("Crescendo   /stempo crescendo   meter   workshop   field   raidplan   scrub   monte   design   arrange")
     say("Encore   /stempo encore   evidence   calibration   itinerary   loadout   whatif   batch   stage   commander")
@@ -352,6 +354,12 @@ local shortcuts = {
 local function slash(input)
     local cmd, arg = input:lower():match("^%s*(%S*)%s*(.-)%s*$")
     local key, value
+    if cmd=="flank" or cmd=="ccguard" or cmd=="utility" then
+        if arg=="on" or arg=="off" then
+            if not set(cmd,arg=="on") then return end
+        elseif arg~="" and arg~="status" then return say(L.tacticsHelp162) end
+        return say(L[cmd].."   "..(ns.db[cmd] and L.ON or L.OFF))
+    end
     if cmd=="auto" then
         if arg=="on" or arg=="off" then
             if not set("autoMode",arg=="on") then return end

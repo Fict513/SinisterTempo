@@ -2,7 +2,7 @@
 ## Title: Sinister Tempo
 ## IconTexture: Interface\AddOns\SinisterTempo\Media\Badge.tga
 ## Notes: Cadence. Every strike on time. PvE Rogue rotation advisor for WoW Forever. Use /stempo panel.
-## Version: 16.1.0
+## Version: 16.2.0
 ## SavedVariablesPerCharacter: SinisterTempoDB
 
 Locale.lua

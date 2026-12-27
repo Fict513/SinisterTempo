@@ -17,6 +17,8 @@ local ranks = {
     evasion  = {5277},
     gouge    = {1776,1777,8629,11285,11286},
     sprint   = {2983,8696,11305},
+    feint    = {1966,6768,8637,11303,25302},
+    kidney   = {408,8643},
 }
 
 -- Never interpret a potentially restricted value until both checks have passed.
@@ -656,7 +658,10 @@ end
 -- Confirm a public breakable control on a nearby NPC. This is a veto,
 -- never permission to attack another unit. Limit work on crowded pulls.
 local breaks={[118]=true,[12824]=true,[12825]=true,[12826]=true,[6770]=true,
-    [2070]=true,[11297]=true,[2094]=true,[1776]=true,[1777]=true,[8629]=true,[11285]=true,[11286]=true}
+    [2070]=true,[11297]=true,[2094]=true,[1776]=true,[1777]=true,[8629]=true,[11285]=true,[11286]=true,
+    [3355]=true,[14308]=true,[14309]=true, -- Freezing Trap
+    [9484]=true,[9485]=true,[10955]=true, -- Shackle Undead
+    [2637]=true,[18657]=true,[18658]=true,[6358]=true} -- Hibernate, Seduction
 local function vulnerable(unit,strict)
     if not C_UnitAuras or not C_Secrets then return end
     local list=get(C_UnitAuras.GetUnitAuras,unit,"HARMFUL",12)
@@ -668,7 +673,11 @@ local function vulnerable(unit,strict)
             local id=number(aura.spellId)
             if strict and (not id or get(C_Secrets.ShouldSpellAuraBeSecret,id)~=false) then
                 incomplete=true
-            elseif id and breaks[id] and (strict or get(C_Secrets.ShouldSpellAuraBeSecret,id)==false) then return true end
+            elseif id and breaks[id] and (strict or get(C_Secrets.ShouldSpellAuraBeSecret,id)==false) then
+                local expires=number(aura.expirationTime)
+                if not expires or not (expires>0 and expires<math.huge) then return true,nil,id end
+                if expires>GetTime() then return true,expires,id end
+            end
         elseif strict then incomplete=true end
     end
     if strict and not incomplete then return false end
@@ -734,7 +743,11 @@ local function automatic(s,cfg)
         return view
     end
     local pack=packCheck(s)
-    if pack and vulnerable("target",true)~=false then pack=nil end
+    if pack then
+        local risk=s.controlRisk
+        if not s.controlChecked then risk=vulnerable("target",true) end
+        if risk~=false then pack=nil end
+    end
     if pack==nil then s.autoScene="autoBlocked" return view end
     if not pack then return view end
     view.strategy=cfg.packStrategy~="inherit" and cfg.packStrategy or "cleave"
@@ -909,6 +922,29 @@ local function finishKick(s,previousSwitch,previousKick,planning)
     end
 end
 
+-- A failed rear attack is evidence about this target for a few seconds.
+-- No facing inference from threat, no unit identifiers and no saved cooldown.
+local rearUntil,lastMiss
+function ns.ClearFlank()
+    rearUntil,lastMiss=nil,nil
+end
+function ns.FlankMiss(s,key,msg)
+    if not s or not s.valid or s.controlled or s.melee~=true or not s.config.flank
+        or (key~="backstab" and key~="ambush" and key~="garrote")
+        or not readable(msg) or type(msg)~="string" or msg==""
+        or not readable(SPELL_FAILED_NOT_BEHIND) or msg~=SPELL_FAILED_NOT_BEHIND then return end
+    local now=GetTime()
+    if rearUntil and now<rearUntil then return end
+    rearUntil=now+((lastMiss and now-lastMiss<12) and 5 or 2)
+    lastMiss=now
+    return true
+end
+function ns.FlankSuccess(id)
+    if not lastMiss or not id or not ns.book then return end
+    local k=ns.book.known
+    if id==k.ambush or id==k.garrote or id==k.backstab then ns.ClearFlank() end
+end
+
 function ns.Snapshot(previousSwitch,previousKick)
     secret,access,tableAccess=issecretvalue,canaccessvalue,canaccesstable
     local cfg, book = ns.RotationConfig(), ns.book
@@ -985,9 +1021,26 @@ function ns.Snapshot(previousSwitch,previousKick)
     end
     if not s.switchOnly then
         if watched then s.melee = get(C_Spell.IsSpellInRange, watched, "target") end
+        if cfg.ccguard and book.pve and get(UnitIsPlayer,"target")==false then
+            -- Only Auto needs to prove the absence of control. On a
+            -- single target, inspect secrecy flags only for recognized IDs.
+            local risk,expires,id=vulnerable("target",cfg.autoMode)
+            s.controlChecked,s.controlRisk=true,risk
+            if risk then
+                -- A status icon, never a learned move or a binding.
+                local icon=getNumber(C_Spell.GetSpellTexture,id)
+                book.icons.control=icon and icon>0 and icon or "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
+                s.targetControl,s.controlled,s.controlEnd=id,true,expires
+            end
+        end
         if cfg.autoMode then
             cfg=automatic(s,cfg)
             s.config=cfg
+        end
+        if s.targetControl then return s end
+        if cfg.flank and rearUntil and rearUntil>GetTime() then
+            s.rearBlocked=rearUntil
+            s.planExpiry=math.min(s.planExpiry or math.huge,rearUntil)
         end
         if cfg.kick and k.kick and book.icons.kick and not s.stealth then checkKick(s,k.kick) end
         if s.melee == false and not s.interruptible and not s.inspectPlates then
@@ -995,7 +1048,7 @@ function ns.Snapshot(previousSwitch,previousKick)
             return s
         end
         check(s, "strike")
-        if book.hasDagger~=false and (cfg.dagger or not k.strike) then check(s, "backstab") end
+        if not s.rearBlocked and book.hasDagger~=false and (cfg.dagger or not k.strike) then check(s, "backstab") end
     end
     if mayReadPower(energy) then s.energy = getNumber(UnitPower, "player", energy) end
     -- Stealth can also need a one-shot Energy check. Validate capacity
@@ -1193,6 +1246,40 @@ function ns.Snapshot(previousSwitch,previousKick)
     end
     if s.environment then ns.ReadForecast(s,energyCost) end
     return s
+end
+
+-- A single optional alternative above the HUD. Check after the primary
+-- decision so a control, interrupt, finisher or defense gets the whole HUD.
+local function utilityReady(s,key)
+    local id=s.known[key]
+    if not id or not ns.book.rankTrusted[key] or not ns.book.icons[key] or not ns.book.labels[key]
+        or ready(id,key)~=true or get(C_Spell.IsSpellUsable,id)~=true
+        or get(C_Spell.IsSpellInRange,id,"target")~=true then return end
+    local price=energyCost(id)
+    if price and price>0 and price<=s.energy then return key end
+end
+function ns.UtilityAdvice(s,reason)
+    if not s.config.utility or not ns.book.pve or not s.valid or s.melee~=true or s.stealth
+        or (reason~="BUILD" and reason~="WAIT") or s.controlled or s.defense or s.mechanic
+        or s.interruptible or s.switchLeft or s.askKick or s.castEnd or s.pooling or s.poolAt
+        or s.ccRisk or s.crowded or s.groupCast or s.extraRisk or s.confirmEnergy or s.rearBlocked
+        or not s.energy or not s.maximum or not (s.energy>0 and s.energy<=s.maximum)
+        or not s.cp or s.cp<0 or s.cp>=ns.FinishAt(s) or s.cp%1~=0
+        or get(UnitIsPlayer,"target")~=false or get(UnitAffectingCombat,"player")~=true
+        or get(UnitAffectingCombat,"target")~=true or get(UnitIsUnit,"targettarget","player")~=true then return end
+    local group=get(IsInGroup)
+    if group==true and s.known.feint and C_Secrets then
+        if get(C_Secrets.ShouldUnitThreatStateBeSecret,"player","target")~=false then return end
+        local rank=getNumber(UnitThreatSituation,"player","target")
+        if rank==2 or rank==3 then return utilityReady(s,"feint") end
+    elseif group==false and not ns.book.instance and s.known.kidney and s.cp>0 and not s.stunBlocked
+        and get(UnitIsBossMob,"target")==false and get(UnitClassification,"target")=="normal" then
+        local hp=healthFraction("target")
+        if not hp or hp>.25 or not UnitCreatureType then return end
+        -- The second return is a culture-independent creature type ID.
+        local ok,_,kind=pcall(UnitCreatureType,"target")
+        if ok and number(kind)==7 then return utilityReady(s,"kidney") end
+    end
 end
 
 -- Only accept an independently available, learned offensive recommendation.

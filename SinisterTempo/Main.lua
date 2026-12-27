@@ -81,8 +81,9 @@ local function schedule(s, key, reason, detail)
         delay,kind=recoverUntil+0.35-now,"confirm"
         if delay<=0.0001 then return cancelTimer() end
     elseif reason=="CONTROL" then
-        if not s.gougeEnd then return cancelTimer() end
-        delay,kind=math.max(0.001,s.gougeEnd-now),"gouge"
+        local expiry=s.controlEnd or s.gougeEnd
+        if not expiry then return cancelTimer() end
+        delay,kind=math.max(0.001,expiry-now),"gouge"
     elseif reason=="INTERRUPT" then
         if not s.castEnd then return cancelTimer() end
         -- Re-read the current target even if STOP is late or never arrives.
@@ -371,7 +372,7 @@ local function update()
     end
     -- Success can precede the enemy STOP, our cooldown and power update.
     -- Never debit an estimated cost or revive the just-used Kick prompt.
-    if recoverUntil and (s.valid or s.switchOnly) then
+    if recoverUntil and not s.targetControl and (s.valid or s.switchOnly) then
         local expired=GetTime()>=recoverUntil
         if s.stealth or s.busy then
             recoverUntil,preKickEnergy=nil,nil
@@ -494,7 +495,9 @@ local function update()
         key = ns.Builder(s)
     end
     if not key then
-        return hide(reason,s.pause or (reason=="GUIDE" and "No learned ability is available for a reminder." or nil))
+        hide(reason,s.pause or (reason=="GUIDE" and "No learned ability is available for a reminder." or nil))
+        if s.rearBlocked then schedule(s,nil,reason) end
+        return
     end
     if not ns.book.icons[key] then return hide("UNKNOWN","Waiting for spell icon data.") end
     if verifySpend and key~="kick" and reason~="CONTROL" and reason~="GUIDE" and reason~="RANGE" then
@@ -527,6 +530,9 @@ local function update()
             s.spendBuffer,s.renewBuffer,s.cooldownBuffer=nil,nil,nil
             s.previousRegen,s.waitBuffer,s.routeRegen=nil,nil,nil
         end
+    end
+    if cfg.utility and (reason~="WAIT" or key=="strike" or key=="backstab") then
+        s.utility=ns.UtilityAdvice(s,reason)
     end
     ns.ReadDecision(s,key,reason,detail,decidedAt)
     schedule(s, key, reason, detail)
@@ -571,6 +577,7 @@ queue = function(checking)
 end
 
 function ns.SettingsChanged(key)
+    if not key or key=="enabled" or key=="flank" then ns.ClearFlank() end
     ns.settingsRevision=(ns.settingsRevision or 0)+1
     ns.InvalidateScore()
     ns.ApexHide()
@@ -706,6 +713,7 @@ local explanations = {
 }
 
 function ns.DecisionText(lastKey, lastReason, lastDetail)
+    if lastReason=="CONTROL" and lastKey=="control" then return L.controlWhy end
     if lastReason=="OPENER" then
         local why=lastKey=="ambush" and L.openAmbush or (lastKey=="cheap" and L.openCheap or L.openGarrote)
         return lastDetail=="OPEN_FALLBACK" and L.openFallback.." "..why or why
@@ -845,6 +853,8 @@ function ns.Why()
     local why = pauseReason or ns.DecisionText(lastKey, lastReason, lastDetail)
     local s=displayed
     if s then
+        if s.rearBlocked then why=why.." "..L.flankWhy:format(math.max(0,s.rearBlocked-GetTime())) end
+        if s.utility then why=why.." "..L[s.utility.."Why"] end
         if s.pace and not s.short and (lastReason=="REFRESH" or lastReason=="BUILD" or lastReason=="POOL") then
             local text=({chain=L.adaptChain,party=L.adaptParty,raid=L.adaptRaid,cap=L.adaptCap})[s.pace]
             if text then why=why.." "..text end
@@ -1127,6 +1137,7 @@ local function start()
     for event in pairs(bindingEvents) do events:RegisterEvent(event) end
     for _, event in ipairs(common) do events:RegisterEvent(event) end
     if UnitXP and UnitXPMax then events:RegisterEvent("PLAYER_XP_UPDATE") end
+    pcall(events.RegisterEvent,events,"UI_ERROR_MESSAGE")
     if Enum.PlayerSwingType then pcall(events.RegisterEvent,events,"PLAYER_SWING") end
     if UnitThreatSituation then pcall(events.RegisterUnitEvent,events,"UNIT_THREAT_SITUATION_UPDATE","player","target") end
     for _, event in ipairs(player) do events:RegisterUnitEvent(event, "player") end
@@ -1157,10 +1168,22 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         end
         return
     end
+    if event=="UI_ERROR_MESSAGE" then
+        -- A failed cast can invalidate plan reuse just before this event.
+        -- A target swap, by contrast, clears the displayed move immediately.
+        if started and not outside and ns.db.enabled and not ns.practice and not ns.replayStep
+            and (lastReason=="BUILD" or lastReason=="OPENER" or lastReason=="CLIENT" or lastReason=="WAIT")
+            and ns.FlankMiss(displayed,lastKey,second) then
+            freshChoice=true
+            ns.ResetCue()
+            queue()
+        end
+        return
+    end
     -- A power notification is only a request for a fresh snapshot. The
     -- frame already filters it to the player. No history consumes this event.
     if event=="GROUP_ROSTER_UPDATE" then
-        if started and ns.db.enabled and ns.db.autoMode and displayed and displayed.watchCleave then queue() end
+        if started and ns.db.enabled and displayed and (ns.db.utility or ns.db.autoMode and displayed.watchCleave) then queue() end
         return
     end
     if event=="UNIT_POWER_UPDATE" then
@@ -1183,7 +1206,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         if ns.MomentumEvent(event,arg,second) and displayed and displayed.model then queue() end
         if event=="PLAYER_SWING" then return end
         if event=="UNIT_THREAT_SITUATION_UPDATE" then
-            if ns.db.enabled and displayed and displayed.environment then queue() end
+            if ns.db.enabled and displayed and (displayed.environment or ns.db.utility) then queue() end
             return
         end
         if ns.ApexEvent(event,arg) then queue() end
@@ -1203,6 +1226,10 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     end
     if event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_DEAD"
         or event=="ADDON_RESTRICTION_STATE_CHANGED" then ns.ResetImmuneTarget() ns.ClearOpening() end
+    if event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_DEAD"
+        or event=="PLAYER_ENTERING_WORLD" or event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_EQUIPMENT_CHANGED" then
+        ns.ClearFlank()
+    end
     if event=="ADDON_RESTRICTION_STATE_CHANGED" and ns.book then ns.book.weaponStats=nil end
     if event=="UNIT_ATTACK_SPEED" or event=="UNIT_ATTACK_POWER" or event=="COMBAT_RATING_UPDATE" then
         if ns.book then ns.book.weaponStats=nil end
@@ -1241,7 +1268,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     end
     if event=="UNIT_AURA" and not ns.IsPlayerUnit(arg) then
         if ns.IsTargetUnit(arg) then
-            if not ns.WatchGouge() and not (displayed and (displayed.boss or displayed.autoScene and displayed.watchCleave)) then return end
+            if not ns.db.ccguard and not ns.WatchGouge() and not (displayed and (displayed.boss or displayed.autoScene and displayed.watchCleave)) then return end
         elseif not (displayed and displayed.watchCleave and ns.IsTrackedPlate(arg)) then return end
     end
     if event=="UNIT_TARGET" then
@@ -1249,7 +1276,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
             if displayed and (displayed.crowdCheck or displayed.watchCleave) and ns.IsTrackedPlate(arg) then queue() end
             return
         end
-        if displayed and displayed.threatRank~=nil then return queue() end
+        if displayed and (displayed.threatRank~=nil or ns.db.utility) then return queue() end
         if not ns.db.survival or ns.db.preset~="normal" or ns.db.fight~="level" then return end
     end
     if event=="PLAYER_LEAVING_WORLD" then ns.PlateEvent(event) end
@@ -1328,6 +1355,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
     end
     if event=="UNIT_SPELLCAST_SUCCEEDED" then
         local success=ns.PlayerSuccess(arg,third)
+        ns.FlankSuccess(success)
         ns.ApexCast(success,displayed,GetTime())
         if ns.TrialCast then ns.TrialCast(success,displayed,GetTime()) end
         if ns.PlaybookCast then ns.PlaybookCast(success,displayed,GetTime()) end
@@ -1406,6 +1434,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         if lastValid==ns.ValidTarget() then
             if not lastValid or not displayed or displayed.stealth then return end
             if ns.IsTargetUnit(arg) then
+                if ns.db.utility and displayed.known.kidney then return queue() end
                 local context,read,pace,expiry,seconds,typical,environment,chain,hold,health,personal=ns.LevelContext(ns.RotationConfig())
                 if context==displayed.context and read==displayed.targetHealthRead and pace==displayed.pace
                     and (not expiry)==(not displayed.planExpiry)

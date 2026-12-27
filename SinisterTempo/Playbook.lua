@@ -734,7 +734,7 @@ local function close(r,s,key,reason,now)
     return true
 end
 local function risk(s)
-    return s.switchOnly or s.switchLeft or s.controlled or s.defense or s.threatWarning or s.mechanic
+    return s.rearBlocked or s.utility or s.switchOnly or s.switchLeft or s.controlled or s.defense or s.threatWarning or s.mechanic
         or s.pooling or s.interruptible or s.askKick or s.ccRisk or s.crowded or s.riskTime
 end
 local function openerHint(s,key)
@@ -756,6 +756,7 @@ local function matched(r,s,reason,now)
     local p=ns.CurrentPull()
     if s.interruptible or s.askKick or s.switchLeft or s.pooling then return reject("Interrupt or Energy reserve.") end
     if s.autoScene=="autoBlocked" then return reject("Uncertain second target.") end
+    if s.rearBlocked or s.utility then return reject("Position or utility advice.") end
     if s.defense or s.controlled or s.ccRisk or s.threatWarning then return reject("Defense, control or threat.") end
     if s.melee~=true then return reject("Melee range unavailable.") end
     if not integer(s.cp,0,5) or not integer(s.maximum,1,1000) or not numeric(s.energy,0,s.maximum) then

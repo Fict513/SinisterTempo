@@ -1,5 +1,19 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 16.2.0 · Position, Crowd Control and Utility
+
+[Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v16.2.0/SinisterTempo-16.2.0-WoW-Forever.zip) · [Illustrated setup](https://github.com/Fict513/SinisterTempo/blob/v16.2.0/README.md) · [New settings](https://github.com/Fict513/SinisterTempo/blob/v16.2.0/GUIDE.md#position-crowd-control-and-utility)
+
+Two new protections are enabled by default for Combat Rogues. You still select targets, stop attacks and press each ability yourself.
+
+- **Rear attacks.** After a position error on Backstab, Ambush or Garrote, the addon briefly suggests an alternative. Use `/stempo flank off` to disable this behavior.
+- **Crowd control.** The main icon says **Stop damage** when it detects a breakable effect such as Sap or Polymorph on your PvE target. Use `/stempo ccguard off` to disable the extra check.
+- **Utility.** Type `/stempo utility on` outside combat for a separate Feint cue when you draw group aggro or a Kidney Shot cue for a possible solo runner. These hints start off and leave your primary action visible.
+
+**WoW Forever prerelease · Interface 16001.** The addon needs readable combat data and can miss effects. Live gameplay remains unverified. The packaged addon passed 465 offline Lua suites, including 1,507,968 priority combinations. The standard simulation measured 31.33 µs per update against a 25 µs target.
+
+**ZIP SHA-256** `F946E0783175B04A805858AA818D9EC466E5A266F7A90EAA24D5C779B91263F4`
+
 ## Sinister Tempo 16.1.0 · Automatic Fight Advice
 
 [Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v16.1.0/SinisterTempo-16.1.0-WoW-Forever.zip) · [Illustrated setup](https://github.com/Fict513/SinisterTempo/blob/v16.1.0/README.md) · [Auto guide](https://github.com/Fict513/SinisterTempo/blob/v16.1.0/GUIDE.md#automatic-fight-advice)

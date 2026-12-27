@@ -30,7 +30,7 @@ function ns.ReadDecision(s,key,reason,detail,now)
     local label="Guidance"
     s.nextMove,s.previewPlan,s.shadowNext=nil,nil,nil
     if offensive[reason] and s.valid and s.melee and s.model and not (s.interruptible or s.switchLeft
-        or s.recheck or s.askKick or s.raidCue or s.confirmEnergy or s.controlled or s.defense or s.threatWarning or s.ccRisk or s.mechanic or s.actionDeadline or s.stealth or s.busy or s.pooling) then
+        or s.rearBlocked or s.utility or s.recheck or s.askKick or s.raidCue or s.confirmEnergy or s.controlled or s.defense or s.threatWarning or s.ccRisk or s.mechanic or s.actionDeadline or s.stealth or s.busy or s.pooling) then
         -- A single unbranched trace cannot support a follow-up cue.
         if p and not p.limited and p.steps and p.steps[1]==key then
             label=p.stable and p.complete and (p.count or 0)>1 and "Stable" or "Estimate"

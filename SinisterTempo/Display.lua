@@ -254,7 +254,68 @@ local function animate(self, elapsed)
     end
 end
 
+local function place(t, point, target, anchor, x, y)
+    t:ClearAllPoints()
+    t:SetPoint(point,target,anchor,x,y)
+end
+
+-- The cue sits above the heading, clear of the resource bars, the action
+-- clock and the left/right forecast. It has no mouse or keyboard handlers.
+local utilityBar
+local function showUtility(key)
+    if not key then
+        if utilityBar then utilityBar:Hide() end
+        return
+    end
+    if not utilityBar then
+        local panel=CreateFrame("Frame",nil,frame)
+        panel:EnableMouse(false)
+        local bg=panel:CreateTexture(nil,"BACKGROUND")
+        bg:SetAllPoints(panel)
+        bg:SetColorTexture(.035,.046,.067,.94)
+        panel.rule=panel:CreateTexture(nil,"BORDER")
+        panel.rule:SetPoint("LEFT",panel,"LEFT",0,0)
+        panel.image=panel:CreateTexture(nil,"ARTWORK")
+        panel.image:SetTexCoord(.07,.93,.07,.93)
+        panel.text=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+        panel.text:SetJustifyH("LEFT")
+        utilityBar=panel
+    end
+    local t=utilityBar
+    local hint=ns.KeyHint(key)
+    local line=L[key.."Cue"].."  ·  "..ns.book.labels[key]..(hint and "  ["..hint.."]" or "")
+    if t.line~=line or t.scale~=textScale or t.file~=ns.book.icons[key] then
+        t.line,t.scale,t.file=line,textScale,ns.book.icons[key]
+        local scale=t.scale
+        local size=math.floor(scale*22+.5)
+        local height=math.max(11,math.floor(13*scale+.5))
+        local r,g,b=1,.79,.35
+        if key=="feint" then r,g,b=.38,.92,.84 end
+        t.text:SetTextColor(r,g,b)
+        t.rule:SetColorTexture(r,g,b,1)
+        t.rule:SetSize(math.max(2,2*scale),size+6*scale)
+        t.image:SetTexture(t.file)
+        t.image:SetSize(size,size)
+        place(t.image,"LEFT",t,"LEFT",5*scale,0)
+        place(t.text,"LEFT",t.image,"RIGHT",7*scale,0)
+        t.text:SetWidth(0)
+        t.text:SetFont(STANDARD_TEXT_FONT,height,"OUTLINE")
+        t.text:SetText(line)
+        local width=t.text.GetStringWidth and t.text:GetStringWidth() or #line*height*.58
+        local limit=math.min(300*scale,UIParent:GetWidth()-52*scale)
+        if width>limit then
+            height=math.max(10,math.floor(height*limit/width))
+            t.text:SetFont(STANDARD_TEXT_FONT,height,"OUTLINE")
+            width=t.text.GetStringWidth and t.text:GetStringWidth() or limit
+        end
+        t:SetSize(math.ceil(width+size+22*scale),size+6*scale)
+        place(t,"BOTTOM",title,"TOP",0,6*scale)
+    end
+    t:Show()
+end
+
 local function resetEffects()
+    showUtility()
     ns.HideInstinct()
     if drill then
         drill,drillPhase,drillEnergy,drillWait=nil,nil,nil,nil
@@ -440,11 +501,6 @@ function ns.CreateDisplay()
     markerLine:SetPoint("CENTER",marker,"CENTER")
     energy:SetPoint("BOTTOM", resources, "BOTTOM")
     ns.Layout()
-end
-
-local function place(t, point, target, anchor, x, y)
-    t:ClearAllPoints()
-    t:SetPoint(point,target,anchor,x,y)
 end
 
 function ns.Layout()
@@ -885,7 +941,8 @@ function ns.Render(s, key, reason, threshold)
     elseif reason=="SWITCH" then
         heading,caption,extra="Switch · Heal",s.switchName,"Check Kick after switching"
     elseif reason=="CONTROL" then
-        heading,caption=L.holdGouge,L.avoidDamage
+        if s.targetControl then heading,caption=L.controlTitle,L.controlCaption
+        else heading,caption=L.holdGouge,L.avoidDamage end
     elseif reason=="DEFEND" then
         heading=key=="sprint" and "Escape · Low health" or "Defend · Low health"
         if s.crowdCheck then heading=L.crowdHeader end
@@ -919,6 +976,7 @@ function ns.Render(s, key, reason, threshold)
             extra=L.capped
         end
     end
+    if s.rearBlocked and not extra and (reason=="BUILD" or reason=="OPENER") then extra=L.flankHint end
     startClock(reason,s.healing,key=="kick" and s.castEnd,extra~=nil)
     showEffects(s,reason,book.icons[key])
     showKeyHint(key,reason)
@@ -934,5 +992,6 @@ function ns.Render(s, key, reason, threshold)
         if mark then heading=mark..(heading or "") end
     end
     paint(book.icons[key], reason, heading, caption, extra,heal and reason~="SWITCH")
-    ns.ShowInstinct(frame,s)
+    showUtility(s.utility)
+    if s.targetControl then ns.HideInstinct() else ns.ShowInstinct(frame,s) end
 end

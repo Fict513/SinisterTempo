@@ -1,6 +1,19 @@
 local _, ns = ...
 
 ns.L = {
+    flank="Rear attack recovery",
+    flankTip="After a rear attack fails because of position, briefly suggest another move against this enemy.",
+    ccguard="Protect crowd control",
+    ccguardTip="Pause damage advice on a PvE target with a visible breakable effect. You still have to stop attacking.",
+    utility="Situational utility",
+    utilityTip="Show Feint when you draw group threat or Kidney Shot for a possible solo runner. Only ready abilities appear.",
+    tacticsHelp162="/stempo flank, ccguard or utility   ·   on | off | status",
+    controlTitle="Hold · Crowd control", controlCaption="Stop damage",
+    controlWhy="Damage can break crowd control on this enemy. Stop attacking or switch targets.",
+    flankHint="Reposition behind target", flankWhy="A rear attack failed. Rechecking position in %.1fs.",
+    feintCue="Aggro", kidneyCue="May flee",
+    feintWhy="The enemy is attacking you in a group. Feint can reduce your threat.",
+    kidneyWhy="This low-health humanoid may run. Kidney Shot costs combo points and can stop a retreat.",
     autoMode="Automatic fight advice",
     autoModeTip="In Adaptive Normal mode, use Boss priorities on bosses and Pack priorities with a second engaged enemy in melee. Otherwise hold Blade Flurry. Manual ST or Cleave turns this off.",
     autoHelp="/stempo auto on | off | status   ·   Automatic single target, pack and boss advice",
