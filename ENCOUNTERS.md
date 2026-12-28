@@ -1,6 +1,24 @@
-# Encounter reference for Sinister Tempo 16
+# Encounter reference for Sinister Tempo 17
 
-The [roster](SinisterTempo/Roster.lua) maps 350 public creature identifiers to short reminders in party, raid or boss contexts. The reference links in the right column identify the creatures in the Forever database. The left column links to Classic strategy guides for background. Treat mechanics as prompts to check the fight. Individual Forever variants, phase timing and actual visibility still need gameplay checks.
+## Predator coverage
+
+The [active index](SinisterTempo/Roster.lua) has 404 creature profiles. The existing encounter browser lists 350 of them. Use `/stempo enemy` to inspect the current target, including 54 additional profiles. Identity uses a readable hostile creature ID and checks known instance maps. A heal can invalidate a timing sample while preserving the target profile.
+
+| Evidence | What it supports |
+| --- | --- |
+| Creature profile | A pre-pull hint about a possible threat and a response |
+| Exact creature and spell combination | A warning when the matching cast or timed aura is visible |
+| Two comparable pulls | A short Energy reserve for a priority cast when predictive Kick is enabled |
+| Current interruptible cast, range, readiness and Energy | A Kick recommendation |
+| Supported active immunity | Hold attacks until the effect ends or disappears |
+
+162 profiles have at least one exact spell reference, including 89 with multiple cast IDs. The index records 275 creature and cast combinations and 21 creature and aura combinations. Reference data from Classic can differ in Forever. A role or a name alone cannot establish immunity, interruptibility or a safe second target.
+
+[See the matched replay](validation/comparison.txt) · [Arcane Bubble preview](pictures/immunity.png) · [Whitemane preview](pictures/interrupt.png)
+
+## Dungeon and raid directory
+
+The reference links in the right column identify the creatures in the Forever database. The left column links to Classic strategy guides for background. Treat mechanics as prompts to check the fight. Individual Forever variants, phase timing and actual visibility still need gameplay checks.
 
 | Encounter background | Creature identifiers |
 | --- | --- |

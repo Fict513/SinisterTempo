@@ -442,10 +442,9 @@ local function levelBand(cfg,fraction)
 end
 
 local function creatureKey(environment)
-    local guid=get(UnitGUID,"target")
-    local id=type(guid)=="string" and guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    local id=ns.PublicCreatureID("target")
     local level=id and getNumber(UnitLevel,"player")
-    if level and level>=1 and level<=100 and #id<16 then return id.."/"..level.."/"..environment end
+    if level and level>=1 and level<=100 then return id.."/"..level.."/"..environment end
 end
 
 function ns.LevelContext(cfg)
@@ -865,6 +864,9 @@ local function checkKick(s, id)
     if s.kickBlocked or get(UnitAffectingCombat,"target")~=true then return end
     local canInterrupt, ends, note, name, spellID,started,channel,bar = casting("target")
     s.kickNote=note
+    s.castRead=true
+    s.castActive=canInterrupt~=nil and (not ends or ends>GetTime()*1000)
+    s.castLocked=canInterrupt==false and not note or nil
     if s.boss then ns.BossCast(s,spellID,name,ends) end
     if canInterrupt then
         -- Cast validity is independent of the optional countdown and forecast.
@@ -976,9 +978,13 @@ function ns.Snapshot(previousSwitch,previousKick)
         s.busy=true
         return s
     end
+    if s.valid and book.pve then
+        s.enemy,s.enemyID=ns.IdentifyEnemy()
+        if cfg.adaptive then s.boss=s.enemy end
+    end
     local record=s.valid and ns.Immunity("target")
     if record then
-        s.stunBlocked,s.bleedBlocked=record.stun,record.bleed
+        s.stunBlocked,s.bleedBlocked,s.poisonBlocked=record.stun,record.bleed,record.poison
         s.kickBlocked,s.gougeBlocked=record.kick,record.gouge
     end
     s.stealth = get(IsStealthed)
@@ -1003,12 +1009,6 @@ function ns.Snapshot(previousSwitch,previousKick)
         if cfg.preset=="normal" then
             s.context,s.targetHealthRead,s.pace,s.planExpiry,s.lifetime,s.typical,s.environment,s.chain,s.holdBurst,s.targetHP,s.personalHold,s.packReserve=ns.LevelContext(cfg)
         elseif engaged or chainUntil or ns.CurrentPull() then ns.ResetEncounter(false) end
-        if cfg.adaptive and ns.ApexBoss then
-            s.boss=ns.ApexBoss(ns.CurrentPull())
-            if not s.boss and book.instance and cfg.preset~="normal" and get(UnitIsPlayer,"target")==false then
-                s.boss=ns.ApexBoss({key=creatureKey(book.instance)})
-            end
-        end
         if cfg.fight=="level" and cfg.preset=="normal" and cfg.adaptive and cfg.opener~="builder"
             and (k.cheap or k.ambush or k.garrote) and not InCombatLockdown()
             and get(UnitAffectingCombat,"player")==false and get(UnitAffectingCombat,"target")==false
@@ -1043,6 +1043,40 @@ function ns.Snapshot(previousSwitch,previousKick)
             s.planExpiry=math.min(s.planExpiry or math.huge,rearUntil)
         end
         if cfg.kick and k.kick and book.icons.kick and not s.stealth then checkKick(s,k.kick) end
+        -- Boss mechanics outlive a rejected timing sample. A cast read for
+        -- information here can never grant Kick permission.
+        if s.boss then
+            if not s.stealth and not s.castRead then
+                local can,ends,note,name,id=casting("target")
+                s.castLocked=can==false and not note or nil
+                s.castActive=can~=nil and (not ends or ends>GetTime()*1000)
+                ns.BossCast(s,id,name,ends)
+            end
+            ns.BossAuras(s)
+            if s.damageImmune then
+                -- Only exact, unexpired auras qualify. A cast or a hint
+                -- alone cannot stop attacks. Keep self-defense available.
+                local icon=getNumber(C_Spell.GetSpellTexture,s.damageImmune)
+                book.icons.control=icon and icon>0 and icon or "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
+                s.interruptible,s.castIdentity,s.inspectPlates=nil,nil,nil
+                s.holdBurst,s.controlEnd=true,s.immuneEnd
+                if not s.stealth then checkDefense(s,book) end
+                return s
+            end
+            -- A summon is not a second target. Check all observed plates
+            -- and the primary, just as in the automatic multi-enemy path.
+            if s.enemyPhase=="adds" and s.autoScene=="autoBoss" and s.melee==true
+                and ns.db.blade and k.blade and k.strike and not s.holdBurst then
+                s.watchCleave=true
+                local safe=s.controlChecked and s.controlRisk==false or not s.controlChecked and vulnerable("target",true)==false
+                if safe and packCheck(s) then
+                    cfg.cleave,cfg.blade=true,true
+                    s.cleaveWindow,s.safeAdds=true,true
+                end
+                s.planExpiry=math.min(s.planExpiry or math.huge,GetTime()+.4)
+            end
+            if s.mechanic and not s.bossHeal and not s.safeAdds and s.enemyPhase~="burst" then s.holdBurst=true end
+        end
         if s.melee == false and not s.interruptible and not s.inspectPlates then
             if not s.stealth then checkDefense(s,book) end
             return s
@@ -1088,10 +1122,6 @@ function ns.Snapshot(previousSwitch,previousKick)
         return s
     end
 
-    if s.boss and (not cfg.kick or not k.kick or not book.icons.kick or s.kickBlocked) then
-        local _,ends,_,name,id=casting("target")
-        ns.BossCast(s,id,name,ends)
-    end
     checkDefense(s,book)
     if mayReadPower(combo) then s.cp = getNumber(GetComboPoints, "player", "target") end
     if k.slice and not s.short then
@@ -1196,11 +1226,18 @@ function ns.Snapshot(previousSwitch,previousKick)
             s.crowdCheck=true
             s.extraRisk=ns.ExtraAttacker()
         end
-        if cfg.kick and cfg.kickPredict and k.kick and not s.interruptible and not s.kickBlocked
+        if cfg.kick and cfg.kickPredict and k.kick and not s.interruptible and not s.kickBlocked and not s.castActive
             and (s.short or (s.sliceLeft and s.sliceLeft>5)) and not s.switchLeft and not s.defense and s.context~="dying"
             and (not s.lifetime or s.lifetime>=1.5) then
             local now=GetTime()
             local due,label,period=ns.ExpectedThreat(now)
+            if s.autoScene and s.enemyID and ns.BestiaryThreat then
+                local threat=ns.BestiaryThreat(now,s)
+                if threat and (not due or threat.due<due) then
+                    due,label,period=threat.due,threat.kind,threat.period
+                    s.huntReserve=threat.id
+                end
+            end
             if due and due-now>0.850001 then
                 s.planExpiry=math.min(s.planExpiry or due,due-.85)
             end
@@ -1213,6 +1250,14 @@ function ns.Snapshot(previousSwitch,previousKick)
                     end
                     if s.threatCost and due-now<=.850001 then
                         s.poolCost,s.poolAt,s.poolLabel=reserve,due,label
+                        if s.autoScene then
+                            s.huntStrike=k.strike and s.usable.strike and ready(k.strike,"strike")
+                            s.huntCost={}
+                            for _,move in ipairs({"strike","backstab","evis"}) do
+                                if k[move] and s.usable[move] then s.huntCost[move]=energyCost(k[move]) end
+                            end
+                            if not s.regenChecked then s.regenChecked,s.regen=true,getNumber(GetPowerRegen) end
+                        end
                         s.planExpiry=math.min(s.planExpiry or (due+.15),due+.15)
                     end
                 end
@@ -1224,18 +1269,10 @@ function ns.Snapshot(previousSwitch,previousKick)
         local cost=energyCost(k.gouge)
         if cost and s.maximum and cost>0 and cost<=s.maximum then s.escapeCost=cost end
     end
-    if s.boss and s.boss.spell and not s.mechanic and C_UnitAuras and C_Secrets
-        and get(C_Secrets.ShouldSpellAuraBeSecret,s.boss.spell)==false then
-        local aura=get(C_UnitAuras.GetUnitAuraBySpellID,"target",s.boss.spell)
-        if inspectable(aura) and number(aura.spellId)==s.boss.spell then
-            local expires=number(aura.expirationTime)
-            if expires and expires>GetTime() and expires<math.huge then
-                ns.BossCast(s,s.boss.spell,nil,expires*1000)
-            end
-        end
-    end
     if s.boss or s.extraRisk or s.threatWarning or s.groupCast or s.crowded or s.ccRisk then ns.RaidPlan(s,GetTime()) end
-    if s.mechanic and not s.bossHeal then
+    if s.safeAdds then
+        s.ready.cold,s.ready.rush,s.usable.cold,s.usable.rush=false,false,false,false
+    elseif s.mechanic and not s.bossHeal and s.enemyPhase~="burst" then
         s.holdBurst=true
         s.ready.blade,s.ready.cold,s.ready.rush=false,false,false
         s.usable.blade,s.usable.cold,s.usable.rush=false,false,false
@@ -1244,7 +1281,7 @@ function ns.Snapshot(previousSwitch,previousKick)
         and cfg.survival and (cfg.layoutMode=="apex" or cfg.layoutMode=="compact") then
         s.planExpiry=math.min(s.planExpiry or math.huge,ns.apex.untilTime)
     end
-    if s.environment then ns.ReadForecast(s,energyCost) end
+    if s.environment then ns.ReadForecast(s,energyCost,ready) end
     return s
 end
 

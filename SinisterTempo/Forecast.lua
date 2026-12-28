@@ -112,7 +112,7 @@ local function weaponStats(book)
     return r
 end
 
-local function modelFor(s,book,price)
+local function modelFor(s,book,price,ready)
     local d=book.damage
     local stats,issue=weaponStats(book)
     if not stats then return nil,issue end
@@ -155,7 +155,18 @@ local function modelFor(s,book,price)
             model.reserve=math.min(25,model.strikeCost)
         end
     elseif s.known.slice then
-        if not s.sliceLeft or s.sliceLeft<=3 then return nil,"buff" end
+        if not s.sliceLeft or s.sliceLeft<=3 then
+            -- Keep the long-horizon optimizer out of a renewal deadline.
+            -- A separate paired comparison can still test one last spend.
+            if s.autoScene and s.lifetime and s.lifetime>6 and s.lifetime<=14
+                and s.sliceLeft and s.sliceLeft<=2 and s.known.slice==6774 and s.cp>=ns.FinishAt(s)
+                and s.usable.slice and s.usable.evis and ready and ready(s.known.slice,"slice")
+                and s.known.evis and ready(s.known.evis,"evis") then
+                model.sliceCost=price(s.known.slice)
+                s.huntModel=model
+            end
+            return nil,"buff"
+        end
         -- Leave one full action and the price of the next refresh.
         window=math.min(window,s.sliceLeft-1)
         local cost=s.cost and s.cost.slice
@@ -169,12 +180,12 @@ local function modelFor(s,book,price)
     return model
 end
 
-function ns.ReadForecast(s,price)
+function ns.ReadForecast(s,price,ready)
     if not s.environment or not ns.book.damage or s.melee~=true or not s.energy
         or not s.maximum or not s.cp or s.interruptible or s.controlled or s.defense
         or s.config.held or s.config.strategy~="balanced" then return end
-    s.model,s.modelIssue=modelFor(s,ns.book,price)
-    if s.model and not s.regenChecked then
+    s.model,s.modelIssue=modelFor(s,ns.book,price,ready)
+    if (s.model or s.huntModel) and not s.regenChecked then
         s.regenChecked=true
         local regen=query(GetPowerRegen)
         if positive(regen) then s.regen=regen end

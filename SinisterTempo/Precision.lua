@@ -197,8 +197,12 @@ L.choiceReview="Alternatives   %d lower estimates in %d comparable choices   Mea
 L.choiceEmpty="Comparable choices   %d   No lower-damage alternative observed."
 L.choiceNote="These projections overlap. They do not measure lost DPS."
 function ns.EnemyReport()
+    local shown=ns.HuntReport and ns.HuntReport()
     local a=ns.CurrentPull()
-    if not a or not a.key then return print(L.enemyNo) end
+    if not a or not a.key then
+        if not shown then print(L.enemyNo) end
+        return
+    end
     ns.FieldReport(a.key)
     local r=enemies[a.key]
     print(L.enemyRecord:format(r and r.kills or 0,r and r.heals or 0,r and r.control or 0))
@@ -207,7 +211,7 @@ function ns.EnemyReport()
     if cast then
         print(L.enemyCast:format(cast.label or cast.kind,cast.time,ns.ExpectedThreat(GetTime()) and L.enemyTiming or L.enemyUnknown))
     end
-    if a.typical then print(("Typical kill time   %.1fs"):format(a.typical)) end
+    if a.typical and not shown then print(("Typical kill time   %.1fs"):format(a.typical)) end
 end
 
 function ns.PrecisionReport()

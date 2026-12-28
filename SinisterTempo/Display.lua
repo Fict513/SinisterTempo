@@ -507,6 +507,11 @@ function ns.CreateDisplay()
     ns.Layout()
 end
 
+local coatingX,coatingY,coatingGap
+function ns.CoatingAnchor()
+    return coatingX,coatingY,coatingGap
+end
+
 function ns.Layout()
     if not frame then return end
     resetEffects()
@@ -575,6 +580,10 @@ function ns.Layout()
     local keySize=math.max(10,px(db.stage and db.stage.large and 16 or 11))
     badge:SetHeight(keySize+math.max(4,px(5)))
     typeSize(binding,keySize)
+    coatingX=math.min(limitX,math.max(-limitX,db.x))
+    coatingY=math.min(limitY,math.max(-limitY,db.y))
+    coatingGap=outer/2+clearance+math.max(11,px(13))+px(9)
+    if ns.RefreshCoatings then ns.RefreshCoatings() end
     place(title,"BOTTOM",metal,"TOP",0,clearance)
     place(detail,"TOP",name,"BOTTOM",0,-px(3))
     leftWing:SetSize(px(17),px(10))
@@ -920,6 +929,10 @@ function ns.Render(s, key, reason, threshold)
     local book = ns.book
     if not key or not book.icons[key] then ns.Hide() return end
     local heading = L[reason] .. " · " .. (L[s.autoScene] or ns.ModeLabel(s.short))
+    if s.enemyID and not s.autoScene and ns.db.layoutMode=="minimal" and ns.db.preset=="normal"
+        and ns.db.fight=="level" and not InCombatLockdown() then
+        heading=L[reason].." · "..L.level
+    end
     local caption = book.labels[key] or ""
     deadline=nil
     local cfg=ns.db
@@ -948,7 +961,10 @@ function ns.Render(s, key, reason, threshold)
     elseif reason=="SWITCH" then
         heading,caption,extra="Switch · Heal",s.switchName,"Check Kick after switching"
     elseif reason=="CONTROL" then
-        if s.targetControl then heading,caption=L.controlTitle,L.controlCaption
+        if s.damageImmune then
+            heading,caption="Hold attacks",s.damageImmune==9438 and "Move clear" or "Wait for immunity"
+            extra=s.enemySpell and (s.enemySpell.warning:match("^(.-) · ") or s.enemySpell.warning)
+        elseif s.targetControl then heading,caption=L.controlTitle,L.controlCaption
         else heading,caption=L.holdGouge,L.avoidDamage end
     elseif reason=="DEFEND" then
         heading=key=="sprint" and "Escape · Low health" or "Defend · Low health"
@@ -983,6 +999,10 @@ function ns.Render(s, key, reason, threshold)
             extra=L.capped
         end
     end
+    if ns.HuntCue and (s.enemySpell or s.fleeRisk) then
+        local alert=ns.HuntCue(s,reason)
+        if alert then extra,deadline=alert,nil end
+    end
     if s.rearBlocked and not extra and (reason=="BUILD" or reason=="OPENER") then extra=L.flankHint end
     startClock(reason,s.healing,key=="kick" and s.castEnd,extra~=nil)
     showEffects(s,reason,book.icons[key])
@@ -1000,5 +1020,5 @@ function ns.Render(s, key, reason, threshold)
     end
     paint(book.icons[key], reason, heading, caption, extra,heal and reason~="SWITCH")
     showUtility(s.utility)
-    if s.targetControl then ns.HideInstinct() else ns.ShowInstinct(frame,s) end
+    if s.targetControl or s.damageImmune then ns.HideInstinct() else ns.ShowInstinct(frame,s) end
 end

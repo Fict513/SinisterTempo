@@ -4,10 +4,10 @@ L.immuneTarget="Select a living hostile NPC to check immunity notes."
 L.immuneOnly="Current target only"
 L.immuneSession="NPC type   Explicit marks saved"
 L.immuneCount="Immune results seen %d. The game does not identify the responsible ability."
-L.immuneMarks="Skip suggestions for "
+L.immuneMarks="Confirmed immunity   "
 L.immuneNone="No confirmed immunities."
 L.immuneSeen="Immune result observed. Use /stempo immune to review."
-L.immuneNames={stun="Cheap Shot",bleed="Garrote",gouge="Gouge",kick="Kick"}
+L.immuneNames={stun="Cheap Shot and Kidney Shot",bleed="Garrote and Rupture",poison="Poisons",gouge="Gouge",kick="Kick"}
 L.immuneReset="Session and saved immunity notes cleared."
 
 -- UNIT_COMBAT identifies the recipient but supplies neither caster nor
@@ -23,15 +23,22 @@ local function read(fn,...)
     local ok,value=pcall(fn,...)
     if ok and readable(value) then return value end
 end
+local function validID(id)
+    return readable(id) and type(id)=="string" and #id<=10 and id:match("^[1-9]%d*$") and tonumber(id)<=2147483647
+end
+local function inspectable(t)
+    return readable(t) and type(t)=="table" and canaccesstable and canaccesstable(t)
+end
 local function entry(unit,create)
-    if read(UnitIsPlayer,unit)~=false then return end
-    local guid=read(UnitGUID,unit)
-    local id=type(guid)=="string" and guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
-    if not id or #id>15 then
+    if not readable(unit) or type(unit)~="string" or read(UnitIsPlayer,unit)~=false
+        or (UnitPlayerControlled and read(UnitPlayerControlled,unit)~=false) then return end
+    local npc=ns.PublicCreatureID(unit)
+    if not npc then
         if unit~="target" then return end
         if create and not temporary then temporary={count=0} end
         return temporary,false
     end
+    local id=tostring(npc)
     if (create or saved[id]) and not notes[id] then
         if #order>=64 then notes[table.remove(order,1)]=nil end
         order[#order+1]=id
@@ -57,19 +64,21 @@ function ns.NoteImmune(unit,kind)
     if row then row.count=math.min(9999,row.count+1) end
 end
 
-local effects={"stun","bleed","gouge","kick"}
+local effects={"stun","bleed","poison","gouge","kick"}
 -- Only explicit marks cross a login. Anonymous observations cannot
 -- displace a saved mark, even when many other enemies return IMMUNE.
 function ns.LoadImmunity()
     notes,order,temporary,saved={},{},nil,{}
     local old=ns.db.immuneMarks
     ns.db.immuneMarks={}
-    if type(old)~="table" then return end
+    if not inspectable(old) then return end
     for i=math.max(1,#old-63),#old do
         local m=old[i]
-        if type(m)=="table" and type(m.id)=="string" and #m.id<=15 and m.id:match("^%d+$") and not saved[m.id] then
+        if inspectable(m) and validID(m.id) and not saved[m.id] then
             local copy={id=m.id}
-            for _,k in ipairs(effects) do if m[k]==true then copy[k]=true saved[m.id]=copy end end
+            for _,k in ipairs(effects) do
+                if readable(m[k]) and m[k]==true then copy[k]=true saved[m.id]=copy end
+            end
             if saved[m.id] then table.insert(ns.db.immuneMarks,copy) end
         end
     end
@@ -89,6 +98,8 @@ local function persist(id,row)
     end
 end
 function ns.ImmuneCommand(arg)
+    if not readable(arg) or type(arg)~="string" then return end
+    if arg=="poisons" then arg="poison" end
     if arg=="reset" then
         notes,order,temporary,saved,ns.db.immuneMarks={},{},nil,{},{}
         ns.SettingsChanged("immune")
@@ -97,6 +108,7 @@ function ns.ImmuneCommand(arg)
     if arg~="" and arg~="clear" and not L.immuneNames[arg] then return print(L.immuneHelp) end
     if not ns.ValidTarget() or read(UnitIsPlayer,"target")~=false then return print(L.immuneTarget) end
     local row,shared,id=entry("target",arg~="" and arg~="clear")
+    if shared==nil then return print(L.immuneTarget) end
     if row and arg~="" then
         if arg=="clear" then
             for _,effect in ipairs(effects) do row[effect]=nil end

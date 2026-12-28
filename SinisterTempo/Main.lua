@@ -358,6 +358,7 @@ local function update()
         recentDebit={before=displayed.energy,after=s.energy,expires=GetTime()+0.20}
     end
     lastValid = s.valid
+    if ns.ObserveBestiary then ns.ObserveBestiary(s,GetTime()) end
     if s.castIdentity then
         ns.RecordEnemyCast(s,GetTime())
         s.castIdentity.bar=s.castIdentity.bar or pendingBar or (activeCast and activeCast.bar)
@@ -460,6 +461,7 @@ local function update()
         s.encounterSeconds=s.lifetime or s.typical
         key,reason,detail=ns.EvaluateRoutes(s,key,reason,detail,decidedAt)
     end
+    if s.autoScene and ns.HuntChoice then key,reason,detail=ns.HuntChoice(s,key,reason,detail,decidedAt) end
     if s.switchOnly and s.confirmEnergy then
         hide("HIDDEN","Waiting for Energy to update after Kick.")
         return schedule(s,nil,"CONFIRM")
@@ -607,6 +609,8 @@ function ns.SettingsChanged(key)
     if not key or key=="enabled" or key=="unlocked" or key=="size" or key=="resources"
        or key=="stage" or key=="style" or key=="scale" or key=="motion" or key=="smooth" or key=="highlights" then
         ns.Layout()
+    elseif ns.RefreshCoatings and (key=="poisonButtons" or key=="idleopacity") then
+        ns.RefreshCoatings()
     end
     if not ns.db.enabled and not ns.db.unlocked then hide("DISABLED") end
     queue()
@@ -713,6 +717,7 @@ local explanations = {
 }
 
 function ns.DecisionText(lastKey, lastReason, lastDetail)
+    if lastDetail=="DAMAGE_IMMUNE" then return "Pause attacks until the target becomes vulnerable." end
     if lastReason=="CONTROL" and lastKey=="control" then return L.controlWhy end
     if lastReason=="OPENER" then
         local why=lastKey=="ambush" and L.openAmbush or (lastKey=="cheap" and L.openCheap or L.openGarrote)
@@ -866,9 +871,10 @@ function ns.Why()
         if s.lifetime and (lastReason=="SAVE" or lastReason=="BUILD" or lastReason=="SPEND" or lastReason=="REFRESH") then
             why=why..string.format(L.adaptTime,s.lifetime)
         end
-        if s.holdBurst and (lastReason=="BUILD" or lastReason=="SPEND" or lastReason=="WAIT") then why=why..(s.saveForNext and (' '..L.longerNext) or s.personalHold and L.learnedHold or L.burstHold) end
+        if s.holdBurst and not s.enemySpell and (lastReason=="BUILD" or lastReason=="SPEND" or lastReason=="WAIT") then why=why..(s.saveForNext and (' '..L.longerNext) or s.personalHold and L.learnedHold or L.burstHold) end
         if s.packReserve then why=why.." The next pull has repeatedly taken longer." end
-        if s.mechanic then why=why.." "..s.mechanic end
+        if s.mechanic and not s.enemySpell then why=why.." "..s.mechanic end
+        if ns.HuntWhy then why=why..ns.HuntWhy(s,lastKey,lastReason) end
         if s.crescendoReason then why=why.." "..s.crescendoReason
         elseif s.playbookReason then why=why.." "..s.playbookReason end
         if s.prepull then why=why.." "..L.tacticsOpen end
@@ -1130,6 +1136,7 @@ local function start()
         ns.InitSettings()
     end
     ns.CreateDisplay()
+    if ns.InitHunt then ns.InitHunt() end
     if ns.InitMinimap then ns.InitMinimap() end
     started = true
     for event in pairs(bookEvents) do events:RegisterEvent(event) end
@@ -1138,6 +1145,8 @@ local function start()
     for _, event in ipairs(common) do events:RegisterEvent(event) end
     if UnitXP and UnitXPMax then events:RegisterEvent("PLAYER_XP_UPDATE") end
     pcall(events.RegisterEvent,events,"UI_ERROR_MESSAGE")
+    pcall(events.RegisterEvent,events,"CHAT_MSG_MONSTER_EMOTE")
+    pcall(events.RegisterEvent,events,"BAG_UPDATE_DELAYED")
     if Enum.PlayerSwingType then pcall(events.RegisterEvent,events,"PLAYER_SWING") end
     if UnitThreatSituation then pcall(events.RegisterUnitEvent,events,"UNIT_THREAT_SITUATION_UPDATE","player","target") end
     for _, event in ipairs(player) do events:RegisterUnitEvent(event, "player") end
@@ -1153,7 +1162,20 @@ local function start()
 end
 
 events:RegisterEvent("ADDON_LOADED")
-events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
+local coatingEvents={
+    PLAYER_ENTERING_WORLD=true,PLAYER_REGEN_ENABLED=true,PLAYER_EQUIPMENT_CHANGED=true,
+    PLAYER_ALIVE=true,PLAYER_UNGHOST=true,PLAYER_DEAD=true,PLAYER_LEVEL_UP=true,SPELLS_CHANGED=true,
+    WEAPON_ENCHANT_CHANGED=true,WEAPON_SLOT_CHANGED=true,BAG_UPDATE_DELAYED=true,
+}
+events:SetScript("OnEvent", function(self, event, arg, second, third, fourth, _5,_6,_7,_8,_9,_10,_11,guid)
+    if started and coatingEvents[event] and ns.RefreshCoatings then ns.RefreshCoatings() end
+    if event=="BAG_UPDATE_DELAYED" then return end
+    if event=="CHAT_MSG_MONSTER_EMOTE" then
+        if started and ns.db.enabled and ns.db.adaptive and ns.NoteFlee then
+            ns.NoteFlee(arg,guid,GetTime())
+        end
+        return
+    end
     if event == "ADDON_LOADED" then
         if arg == addonName then
             local rogue = ns.IsRogue()
@@ -1434,7 +1456,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth)
         if lastValid==ns.ValidTarget() then
             if not lastValid or not displayed or displayed.stealth then return end
             if ns.IsTargetUnit(arg) then
-                if ns.db.utility and displayed.known.kidney then return queue() end
+                if ns.db.utility and displayed.known.kidney or displayed.poolCost or displayed.huntRoute then return queue() end
                 local context,read,pace,expiry,seconds,typical,environment,chain,hold,health,personal=ns.LevelContext(ns.RotationConfig())
                 if context==displayed.context and read==displayed.targetHealthRead and pace==displayed.pace
                     and (not expiry)==(not displayed.planExpiry)

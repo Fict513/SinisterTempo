@@ -1,18 +1,35 @@
-# Sinister Tempo 16.4.0 · Detailed guide
+# Sinister Tempo 17.0.0 · Detailed guide
 
 [⬅ Illustrated setup](README.md) · [Offline tests](#offline-test-selection)
 
-A manual PvE rotation advisor for Combat Rogues in WoW Forever. Keep one clear action cue, review the last fight or compare how two strategies perform across similar fights. You choose every target, ability and item.
+A PvE rotation advisor for Combat Rogues in WoW Forever. Keep one clear action cue, review the last fight or compare how two strategies perform across similar fights. You choose every target, ability and item.
 
-**[Download Sinister Tempo 16.4.0](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.4.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
+**[Download Sinister Tempo 17.0.0](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v17.0.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
 
-**Prerelease** for interface 16001. All 467 offline Lua suites passed on the packaged copy. The packaged offline benchmark with Auto off measured 29.92 µs per update, above the 25 µs target. In-game checks remain open.
+**Prerelease** for interface 16001. All 472 offline Lua suites passed on the packaged copy. The packaged offline benchmark with Auto off measured 30.50 µs per update, above the 25 µs target. In-game checks remain open.
 
 ## Install and start
 
 1. Close the game. Extract the linked addon ZIP into `World of Warcraft\_forever_\Interface\AddOns`. GitHub's automatic source archives add an extra wrapper.
 2. Confirm the manifest is at `AddOns\SinisterTempo\SinisterTempo.toc`, then launch the game and enable Sinister Tempo on your Rogue.
-3. Run `/stempo check` and confirm **16.4.0**. Use `/stempo cadence` to open the dashboard or `/stempo onboarding` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
+3. Run `/stempo check` and confirm **17.0.0**. Use `/stempo cadence` to open the dashboard or `/stempo onboarding` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
+
+## Predator · Enemy advice and poisons
+
+- **Automatic recommendations.** Use `/stempo auto on` outside combat. Auto preserves the saved preference and starts off on a new character. Use Adaptive Combat in your usual Leveling or Long fights mode. An explicit encounter preset, Short fights or a hold takes priority. Your target, attacks and movement stay under your control.
+- **Enemy information.** Hover your selected enemy outside combat to see a short counter when available. Use `/stempo enemy` to separate possible mechanics from observed history. Use `/stempo why` for the current recommendation.
+- **Weapon poisons.** Once you know Poisons and reach level 20, the two buttons appear above the rotation outside combat. They work without a target. MH starts on Instant and OH on Crippling. Right-click either bottle to choose Instant, Crippling, Deadly or Mind-numbing for that hand. Left-click to apply the highest usable rank of that choice in your bags. Confirm any replacement in WoW. Changing the selection never applies it.
+- **Warnings.** The number beside each bottle is bag stock for the selected rank. The timer describes the current weapon coating. Hover to compare the two and check charges. Orange indicates two or fewer vials, ten or fewer charges or at most five minutes left. The button waits for an observed change before showing success. Unknown coatings and Wound are protected. Hide the buttons in WoW Settings under **Cooldowns and interrupts → Clickable weapon poisons**. The `/stempo poisons off` command controls reminders separately.
+- **Kick.** Keep your existing preference or use `/stempo kick predictive` for timing advice. After two comparable kills, a repeating priority cast can briefly reserve Energy. The reserve expires if the spell never starts. A ready Kick prompt still requires a live interruptible cast in range.
+- **Immunity notes.** Use `/stempo immune stun`, `bleed`, `poison`, `gouge` or `kick` for a confirmed immunity. A generic Immune message never identifies the ability. Use `/stempo immune clear` on that enemy, or `/stempo immune reset` for all marks. `/stempo learn reset` separately clears learned history and trials.
+
+### What changes in combat
+
+The poison controls hide. The main icon stays click-through. A Defias Pillager with a locked Fireball gets a warning. An interruptible heal from Whitemane can get a Kick prompt. Doan’s active Arcane Bubble pauses offensive prompts. An add warning alone cannot authorize Blade Flurry. Auto checks range, engagement and visible control before allowing it.
+
+The index contains 404 creatures. 162 have exact cast or aura references, covering 275 creature and cast combinations and 21 creature and aura combinations. Other profiles provide hints. Classic reference data may differ in Forever. Restricted or unknown information limits the advice. Previously observed retreats require matching English monster emotes and a readable identity.
+
+[Try the four HUD examples](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-Predator.html) · [View a locked cast](pictures/locked-cast.png) · [View an interrupt](pictures/interrupt.png) · [View immunity](pictures/immunity.png)
 
 ## Simple settings
 
@@ -30,11 +47,11 @@ Right-click the minimap button for [Quick settings](pictures/quick.png). For the
 
 Open `/stempo panel` and hover over a button, tab or input field. English tooltips are on by default in Quick settings, all eight tabs and 54 Studio pages. Strategy buttons show what the next click will select. Confirmation prompts explain the effect before you commit.
 
-During setup or practice, hover over the HUD and its positioning handles for instructions. The locked HUD stays click-through during normal play. The Armory tooltip setting only affects item comparisons.
+During setup or practice, hover over the HUD and its positioning handles for instructions. The locked rotation icon stays click-through. The two poison controls accept clicks only outside combat. The Armory tooltip setting only affects item comparisons.
 
 ![Interface help in the Overview panel](pictures/interface-help.png)
 
-[Download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-Help.html) and open it in a browser to explore 71 simulated screens. The preview is separate from the addon ZIP.
+[Download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-Help.html) and open it in a browser to explore 71 simulated screens. The preview is separate from the addon ZIP.
 
 ## Position, crowd control and utility
 
@@ -61,7 +78,7 @@ Auto is **off by default**. To try it between fights, type `/stempo auto on` or 
 | --- | --- |
 | Auto · Single | Your usual strategy. Blade Flurry is held even if Burst is on. |
 | Auto · Multiple enemies | Your Multiple enemies strategy, or Cleave First if the strategy is set to Inherit. Auto can suggest a learned and enabled Blade Flurry even with manual Cleave off. Cooldowns, Energy and higher priorities still apply. |
-| Auto · Boss | Your Boss strategy or default strategy. Auto holds Blade Flurry and considers sustained Slice and Dice when appropriate. Boss identity takes precedence over a second enemy. |
+| Auto · Boss | Your Boss strategy or default strategy. Auto holds Blade Flurry except during supported add mechanics with a second safe enemy in melee range. It also considers sustained Slice and Dice. |
 | Auto · Hold cleave | The addon found a potential hazard or could not verify that cleaving was appropriate. |
 
 Auto looks for a readable PvE fight in melee. For Multiple enemies it needs a second visible, engaged hostile NPC in Sinister Strike range who is attacking you or a player in your group. Turn on enemy nameplates. The scan considers up to 12 plates and holds cleave when it encounters too many, a bystander in reach, recognized breakable control or missing information. Some enemies and effects can be invisible to the addon. Check the pull before using Blade Flurry.
@@ -90,13 +107,13 @@ Start with `/stempo cadence` between pulls. **Shadow** records comparisons while
 | `/stempo rotations` | Compare Composer A over a full scenario. Available cooldowns can be held independently. BF, AR and CB mean Blade Flurry, Adrenaline Rush and Cold Blood. Riposte needs a ready proc. Rupture uses base damage for the recorded rank. |
 | `/stempo optimize level` | Compare the worksheet and recent weapon pairs, none/Instant/Deadly per hand and current or one next supported talent rank. Use `dungeon` or `boss` for a different horizon. Send a finalist to Composer B for review. |
 | `/stempo pace` | Start with `/stempo pathfinder coast`, then label the route with `/stempo field quest` or `/stempo field grind`. Compare same-level rates and slower enemy bands. The ETA range spans the whole route and two recent windows. |
-| `/stempo watch` | Inspect the last readable priority cast. Time to spare subtracts response and any known wait for Kick. Unknown readiness stays unknown. [Encounter references](ENCOUNTERS.md) list 350 creature IDs. |
+| `/stempo watch` | Inspect the last readable priority cast. Time to spare subtracts response and any known wait for Kick. Unknown readiness stays unknown. [Encounter references](ENCOUNTERS.md) cover 404 creatures, including the 350 in the in-game browser. |
 | `/stempo audit` | Compare one forecast near half health with the actual duration of each qualifying solo kill. Positive bias means the forecast was long. |
 | `/stempo monte 1000` | Run 1,000 seeded trials per build. Large runs pause between batches and cancel on combat entry. |
 
 For a sensitivity test, `/stempo clocks model 5 3 2 200` assigns 5% misses, 3% dodges, 2% parries and 200 ms response to both Studio builds. Use `/stempo clocks reset` to drop the assumptions. Without a breakdown, avoidance is reported as a combined rate.
 
-Equipment search screens the combinations on a scenario, then compares one finalist per setup and the baseline on up to 12 matched fights. It ranks safer outcomes first. Assassin then favors modeled DPS, Survivor considers damage taken and the other goals use clear time where possible. These are estimates. Check item effects, poison availability and talent prerequisites before making a change. The addon never equips gear, applies a poison or spends a point.
+Equipment search screens the combinations on a scenario, then compares one finalist per setup and the baseline on up to 12 matched fights. It ranks safer outcomes first. Assassin then favors modeled DPS, Survivor considers damage taken and the other goals use clear time where possible. These are estimates. Check item effects, poison availability and talent prerequisites before making a change. Equipment search never equips gear, applies a poison or spends a point. Weapon poison buttons require a separate click per hand.
 
 ![Leveling, group timing, forecast audit and HUD with synthetic inputs](Cadence-tools.png)
 
@@ -214,7 +231,7 @@ The six comparisons cover the first builder, Eviscerate versus Slice and Dice, o
 | `/stempo armory` | Compare one additional rank of Improved Sinister Strike, Lethality or Improved Slice and Dice. Check prerequisites yourself. The page shows which Lab data you are using. |
 | `/stempo pathfinder north` | Save XP and recovery totals under a short label. Use a different label on another route. Fight consecutive enemies of one type in the same area. Rank comparisons need five unambiguous XP pairs and 45 seconds per row at the same player level. |
 | `/stempo pathfinder` | Review up to 48 route and enemy combinations across sessions. The gap includes travel. Rest is the identified portion. Lost XP/h is an upper bound if all gaps vanished. Red rows trail the fastest eligible row by at least 15%. Use `pathfinder off` to pause or `pathfinder clear` to erase. |
-| `/stempo encounters` | Browse 350 [creature profiles](ENCOUNTERS.md). A reminder comes from the target ID. Timed warnings require a matching readable cast or aura. Check nearby enemies and arrange a backup interrupt manually. |
+| `/stempo encounters` | Browse the 350 [directory entries](ENCOUNTERS.md). Use `/stempo enemy` for the expanded 404-creature index. A reminder comes from the target ID. Timed warnings require a matching readable cast or aura. Check nearby enemies and arrange a backup interrupt manually. |
 | `/stempo rehearsal` | Select a timestamp in one of the last 50 fights. Blue bars show Energy, green ticks show combo points and gold marks the selection. Compare the proposed move with what you pressed. **Compare event** uses the selected event when a model was recorded. |
 | `/stempo composer` | Select Edit A or B, then cycle strategies, spend thresholds, builder, cooldown timing or poisons. **Gear** and **Talents** open the other controls. Enemy HP, enemy count and number of pulls apply to both sides. **Reload Lab** discards edits. No live settings change. |
 | `/stempo editor` | Drag the HUD outside combat, then use `/stempo lock`. Pick Advanced for up to four confirmed follow-ups. `queue 0`, `queue 1`, `queue 2`, `queue 3`, `queue 4`, `queue left`, `queue right` and `queue auto` control the preview. Safety checks can hide uncertain steps. |
@@ -309,9 +326,15 @@ Apex recognizes Whitemane, Doan, Herod and Baron Geddon. Encounter hints depend 
 
 ## Offline test selection
 
-The repository includes 342 standalone Lua suites and six test helpers for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
+The repository includes 348 standalone Lua suites and six test helpers for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
 
 ```sh
+lua5.1 tests/coatings170.lua
+lua5.1 tests/predator170.lua
+lua5.1 tests/bestiary170.lua
+lua5.1 tests/hunt170.lua
+lua5.1 tests/routes170.lua
+lua5.1 tests/performance.lua
 lua5.1 tests/simple164.lua
 lua5.1 tests/panel.lua
 lua5.1 tests/panelpolish.lua
@@ -344,4 +367,13 @@ lua5.1 tests/engine100.lua
 lua5.1 tests/switch.lua
 ```
 
-**ZIP SHA-256** `8D777B3332895AE616DBB7ED27BE6783F1664120DF80BF45779F56D441FC91C1`
+To reproduce the [matched combat replay](validation/comparison.txt), run the following from the 17.0.0 repository root, with a free sibling directory for the older reference. The test uses separate simulated clients. It does not launch WoW or change installed files.
+
+```sh
+git clone --depth 1 --branch v16.4.0 https://github.com/Fict513/SinisterTempo.git ../SinisterTempo-16.4.0
+lua5.1 validation/compare170.lua ../SinisterTempo-16.4.0
+```
+
+The [paired benchmark](validation/performance.txt) was run three times per version with the same client harness. Its median of run medians was 30.08 µs for both builds. The separate 17.0.0 package check measured 30.50 µs. The 25 µs target remains open.
+
+**ZIP SHA-256** `5508350B9D1488AD6D2A440976ECC70816767B94F56E1FF414A47AFACD8F1E61`

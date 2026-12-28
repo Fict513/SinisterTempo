@@ -1,0 +1,7 @@
+Identical Lua 5.1, tests/client.lua and performance.lua. Steady multiple-enemy update with five coalesced notifications per sample. Offline target 25 us/update.
+16.4.0 offline Lua 5.1: 3 x 12000 updates, median 30.00 us/update, 5368 bytes/update, 0.00 KiB retained over 300, 4.0 cost queries/update, no extra texture changes or book scans
+17.0.0 offline Lua 5.1: 3 x 12000 updates, median 30.08 us/update, 5368 bytes/update, 0.00 KiB retained over 300, 4.0 cost queries/update, no extra texture changes or book scans
+17.0.0 offline Lua 5.1: 3 x 12000 updates, median 29.92 us/update, 5368 bytes/update, 0.00 KiB retained over 300, 4.0 cost queries/update, no extra texture changes or book scans
+16.4.0 offline Lua 5.1: 3 x 12000 updates, median 30.83 us/update, 5368 bytes/update, 0.00 KiB retained over 300, 4.0 cost queries/update, no extra texture changes or book scans
+16.4.0 offline Lua 5.1: 3 x 12000 updates, median 30.08 us/update, 5368 bytes/update, 0.00 KiB retained over 300, 4.0 cost queries/update, no extra texture changes or book scans
+17.0.0 offline Lua 5.1: 3 x 12000 updates, median 30.08 us/update, 5368 bytes/update, 0.00 KiB retained over 300, 4.0 cost queries/update, no extra texture changes or book scans

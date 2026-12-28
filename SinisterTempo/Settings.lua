@@ -5,7 +5,7 @@ local defaults = {
     autoMode=false, bossStrategy="inherit", packStrategy="inherit", levelStrategy="inherit", levelDirect=false, adaptive=true, autoFinish=false, goal="xp", simRecord=false, opener="auto",
     enabled = true, strategy = "balanced", preset = "normal", cleave = false, fight = "long", burst = false, dagger = false,
     assist = true, resources = true, unlocked = false, summary = false, coach = false, saveHistory = false,
-    levelKick="inherit", healSound=true, survival=true, trainer=true, poisonReminder=true,
+    levelKick="inherit", healSound=true, survival=true, trainer=true, poisonReminder=true, poisonButtons=true,
     threshold = 3, blade = true, rush = true, cold = true, margin = 0.3, kick = false, kickPredict = false,
     layoutMode="minimal", style = "ornate", scale = 100, motion = true, smooth = true, highlights = true, marker = false,
     timers = false, urgency=false, keyhints=false, prediction = false, warning = false, contrast = false,
@@ -17,7 +17,7 @@ local combatOptions = {adaptive=true,autoFinish=true,opener=true,bossStrategy=tr
 local sections = {
     {"home","enabled","setup","preset","fight","autoMode"},
     {"rotation","flank","ccguard","strategy","bossStrategy","packStrategy","levelStrategy","levelDirect","adaptive","autoFinish","goal","opener","cleave","dagger","threshold","margin"},
-    {"cooldowns","burst","blade","rush","cold","kick","kickPredict","levelKick","healSound","survival","utility","poisonReminder"},
+    {"cooldowns","burst","blade","rush","cold","kick","kickPredict","levelKick","healSound","survival","utility","poisonReminder","poisonButtons"},
     {"appearance","layoutMode","style","size","scale","resources","motion","smooth","highlights","marker","timers","urgency","keyhints","prediction","warning","contrast","opacity","idleopacity","unlocked"},
     {"diagnostics","assist","summary","coach","saveHistory","simRecord","trainer"},
 }

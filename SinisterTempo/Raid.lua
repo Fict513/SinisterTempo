@@ -5,7 +5,7 @@ local function context(s)
     local x=s.environment
     if x=="raid" or x=="raidBoss" then return "Raid" end
     if x=="party" or x=="dungeonBoss" then return "Dungeon" end
-    return s.groupCast and "Group" or s.boss and "Boss" or "Field"
+    return s.groupCast and "Group" or s.boss and not s.boss.ordinary and "Boss" or "Field"
 end
 local function hold(s)
     s.holdBurst=true
@@ -47,7 +47,7 @@ function ns.RaidPlan(s,now)
     end
     if s.ccRisk or s.crowded or s.controlled then s.ready.blade,s.usable.blade=false,false end
     if (hurry and (adds or s.threatWarning)) or (s.threatWarning and group=="Raid")
-        or (s.boss and s.mechanic) then hold(s) end
+        or (s.boss and s.mechanic and not s.safeAdds and s.enemyPhase~="burst") then hold(s) end
     if s.defense then advice=nil
     elseif not hot and not s.askKick and not s.interruptible then
         if hurry and (adds or s.threatWarning) then

@@ -2,23 +2,31 @@
 
 <img src="pictures/icon.png" alt="Sinister Tempo silver dagger on a purple clock" width="82">
 
-# Sinister Tempo 16.4.0 · Cadence
+# Sinister Tempo 17.0.0 · Predator
 
 **A leveling and combat guide for Rogues in WoW Forever**
 
-[**⬇ Download the addon ZIP**](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-WoW-Forever.zip) · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.4.0) · [Detailed guide](GUIDE.md)
+[**⬇ Download the addon ZIP**](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-WoW-Forever.zip) · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v17.0.0) · [Detailed guide](GUIDE.md)
 
 </div>
 
 Sinister Tempo shows **one main icon** to help you decide what to press next. It checks your Energy, combo points and learned abilities. You choose the target and press every key yourself.
 
-**New in 16.4.0** · The first button shows your saved fight type. Choose **Boss** or **Multiple enemies** for the next pull, then click **Leveling**, **Short fights** or **Long fights** to return. [See Quick settings](pictures/quick.png) or [download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-Help.html) and open it in your browser.
+**New in 17.0.0** · Hover your target outside combat for a short counter. Use `/stempo enemy` to inspect its possible abilities and `/stempo why` to check the current recommendation.
+
+<img src="pictures/predator.png" alt="Predator preview with main-hand and off-hand poison buttons above one rotation icon" width="860">
+
+**Player-controlled poisons.** Once you know Poisons at level 20 or higher, right-click **MH** or **OH** to choose Instant, Crippling, Deadly or Mind-numbing. Left-click that bottle to apply the highest usable rank you carry to that hand. The buttons hide during combat.
+
+**Automatic advice.** Type `/stempo auto on` outside combat to compare moves and react to supported casts and boss mechanics. Auto starts off and remembers your choice. You still pick targets, move and press abilities.
+
+[Try the HUD](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-Predator.html) · [Explore the settings](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-Help.html) · [See Quick settings](pictures/quick.png) · [Check encounter coverage](ENCOUNTERS.md)
 
 ## 📦 Install in three steps
 
-1. **Close WoW** and [download SinisterTempo-16.4.0-WoW-Forever.zip](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-WoW-Forever.zip). Skip GitHub’s automatic **Source code** downloads.
+1. **Close WoW** and [download SinisterTempo-17.0.0-WoW-Forever.zip](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-WoW-Forever.zip). Skip GitHub’s automatic **Source code** downloads.
 2. **Extract the ZIP** and copy the **SinisterTempo** folder into `World of Warcraft\_forever_\Interface\AddOns\`. If updating, move your old SinisterTempo folder outside AddOns first. Keep your **WTF** folder for your settings.
-3. **Start WoW Forever**. At character selection, open **AddOns**, enable **Sinister Tempo** and log in on your Rogue. Type `/stempo check` in chat and look for **Sinister Tempo 16.4.0**.
+3. **Start WoW Forever**. At character selection, open **AddOns**, enable **Sinister Tempo** and log in on your Rogue. Type `/stempo check` in chat and look for **Sinister Tempo 17.0.0**.
 
 <details>
 <summary>📂 Can’t find the addon in the list?</summary>
@@ -94,7 +102,7 @@ Outside combat, type **`/stempo auto on`**. Auto starts off. It switches the rec
 | --- | --- |
 | One enemy | Auto holds Blade Flurry, even with Burst on. |
 | A second enemy joins | Auto can suggest Blade Flurry when a second engaged enemy is in melee and attacking you or a group member. |
-| Boss | Boss priorities win, even when another enemy is nearby. |
+| Boss | Boss priorities stay active. Auto requires a supported add mechanic and an independently confirmed safe second enemy for Blade Flurry. |
 
 Use **`/stempo auto status`** to see the current reading. Use **`/stempo auto off`** between pulls to restore your usual preferences. During combat, `/stempo st` or `/stempo cleave` turns Auto off and selects that manual mode.
 
@@ -153,11 +161,11 @@ Open `/stempo cockpit` to change the display. **Advanced** can show up to four p
 
 ## 🔧 Help and compatibility
 
-**WoW Forever · Interface 16001 · Combat Rogue PvE · Prerelease.** The 16.4.0 ZIP passed 467 offline Lua suites. The offline benchmark with Auto off measured 29.92 µs per update against a 25 µs target. Live performance and leveling gains remain unverified.
+**WoW Forever · Interface 16001 · Combat Rogue PvE · Prerelease.** The 17.0.0 ZIP passed 472 offline Lua suites. The offline benchmark with Auto off measured 30.50 µs per update against a 25 µs target. Live gameplay, poison application and leveling gains remain unverified.
 
 [Detailed guide](GUIDE.md) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md) · [Report a problem](https://github.com/Fict513/SinisterTempo/issues/new)
 
 If you report a problem, include the version and build from `/stempo check`, the steps that triggered it and any Lua error. Remove personal details first. The older `/trg` shortcut still works.
 
 
-**ZIP SHA-256** `8D777B3332895AE616DBB7ED27BE6783F1664120DF80BF45779F56D441FC91C1`
+**ZIP SHA-256** `5508350B9D1488AD6D2A440976ECC70816767B94F56E1FF414A47AFACD8F1E61`

@@ -253,36 +253,39 @@ end
 
 -- Boss hints are keyed on public creature IDs and explicit spell evidence.
 -- No timer is armed from a guessed spawn or an elapsed boss phase.
-local bosses=ns.roster
+local bosses=ns.enemyProfiles
 function ns.ApexBoss(p)
-    if not p or not p.key or not (p.key:find("party$") or p.key:find("raid$") or p.key:find("Boss$")) then return end
-    return bosses[tonumber(p.key:match("^(%d+)/"))]
+    -- Compatibility for the historical encounter directory. Live target
+    -- identification never infers identity from this key or its zone.
+    if not p or not public(p.key) or type(p.key)~="string" then return end
+    local id,env=p.key:match("^(%d+)/%d+/(%a+)$")
+    if env=="party" or env=="raid" or env=="dungeonBoss" or env=="raidBoss" then
+        return bosses[tonumber(id)]
+    end
 end
 function ns.BossCast(s,id,name,ends)
     local b=s.boss
-    if not b or not ends or ends/1000<=GetTime() then return end
-    if b==bosses[11983] and id==23339 then
-        s.mechanic="Wing Buffet · check threat"
-    elseif b.spell==id and id then
-        s.mechanic=b.warning
-        s.castPriority=b.priority
-    elseif b==bosses[11982] and id==19408 then
-        s.bossObserved="Panic · prepare for fear"
-    elseif b==bosses[12118] and id==19703 then
-        s.bossObserved="Curse · check Energy cost"
-    elseif b==bosses[10184] and id==22686 then
-        s.bossObserved="Roar · watch the floor"
+    if not b or not public(ends) or type(ends)~="number" or not (ends/1000>GetTime() and ends<math.huge) then return end
+    if not public(id) or not finite(id,1,1e8) or id%1~=0 then id=nil end
+    if not public(name) or type(name)~="string" or name=="" then name=nil end
+    local row=id and b.spells and b.spells[id]
+    if row then
+        s.enemySpell,s.enemySource,s.enemyPhase=row,"cast",row.phase
+        if row.phase then s.mechanic=row.warning else s.bossObserved=row.warning end
+        s.castPriority=row.priority
+        if row.priority=="heal" then s.bossHeal=true end
     elseif b.heal and ns.IsHealingCast(name,id) then
-        s.mechanic="Whitemane · heal"
+        s.mechanic=b.name.." · heal"
         s.bossHeal=true
     elseif name and ns.IsHealingCast(name,id) then
         s.bossObserved=b.name.." · healing cast"
     elseif name and ns.ControlCast(name,id) then
         s.bossObserved=b.name.." · control cast"
-    elseif id and ns.db.dangerIDs[id] then
+    elseif id and ns.db.dangerIDs and ns.db.dangerIDs[id] then
         s.bossObserved=b.name.." · marked spell"
     else return end
     s.planExpiry=min(s.planExpiry or math.huge,ends/1000)
+    if not state then return end
     if not state.bosses[b.name] then state.bosses[b.name]=0 end
     local p=ns.CurrentPull()
     if p and p.lastMechanic~=ends then

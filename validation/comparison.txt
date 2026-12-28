@@ -1,0 +1,96 @@
+Sinister Tempo  |  Matched combat event replay
+16.4.0 reference build against the 17.0.0 working tree
+Reference ZIP SHA-256  8D777B3332895AE616DBB7ED27BE6783F1664120DF80BF45779F56D441FC91C1
+Run from the project root with lua5.1 validation/compare170.lua ../SinisterTempo-16.4.0
+
+Checkpoint metric                                    16.4.0    17.0.0
+Sampled HUD states                                       52        52
+Missed eligible Kick prompts                           0/14      0/14
+Immediate Kick prompts on ineligible casts              0/7       0/7
+Prepare Kick cues (no press)                              0         1
+Save cues 0.6s before later or repeated casts           0/6       2/6
+Unsupported immediate recommendations                  0/45      0/40
+Major cooldown prompts during Bubble                    3/3       0/3
+Direct damage prompts during Bubble                     0/3       0/3
+Unsafe or unverified Blade Flurry prompts               0/3       0/3
+Damage prompts on controlled target                     0/1       0/1
+Scripted checkpoints at maximum Energy                14/52     14/52
+Icon changes within a scene                           34/46     35/46
+Forbidden API calls                                       0         0
+Protected value operations                                0         0
+
+Method and limits
+Both TOCs ran through tests/client.lua with separate settings and the same events.
+Auto, adaptive leveling, direct damage, burst and heal-aware Kick were enabled.
+Each cast is sampled once at its start. Kick must be ready, funded, in range
+and explicitly interruptible. Wait, Prepare and passive cues do not count as presses.
+Unsupported means unlearned, unavailable, underfunded, outside melee for a
+melee attack, lacking required points or lacking a verified Kick opportunity.
+During Bubble, major cooldowns cover Blade Flurry, Adrenaline Rush and Cold Blood.
+Direct damage covers Sinister Strike and Eviscerate. Both counts are separate
+from basic ability availability. The two Doan fixtures use different resources.
+Repeated prompts can represent one potential activation. No keys were pressed.
+Cleave requires a second verified engaged melee enemy and no visible control.
+One scene is a series of checkpoints. Changes to or from a hidden HUD count.
+The repeat scene starts with no history and includes three comparable kills.
+Casts have scripted end times and stop after sampling. Timers and events run
+between checkpoints. The counts omit intermediate paints and player behavior.
+Energy, points, health and cast timing are scripted independently of advice.
+Capped samples cannot measure wasted Energy. No DPS, survival, live interrupt
+success rate or gameplay gain can be estimated from this replay.
+
+Time in seconds from scene start. HP is target health out of 100, En is Energy
+and P is combo points. Icons show reason/spell ID or HIDDEN.
+Scene       Time  HP  En P  Input                            16.4.0              17.0.0
+Healer       0.0 100 100 0  Opening                          BUILD/1752          BUILD/1752
+Healer       1.0  70 100 0  Healing Wave 332                 INTERRUPT/1766      INTERRUPT/1766
+Healer       3.0  93 100 0  Target healed to 93%             BUILD/1752          BUILD/1752
+Healer       4.0  64 100 0  Healing Wave 332 after heal      INTERRUPT/1766      INTERRUPT/1766
+Healer       5.0  45  20 2  Unfunded heal, 20 Energy         WAIT/1752           PREPARE/1766
+Healer       6.0  45  30 2  Funded heal, 30 Energy           INTERRUPT/1766      INTERRUPT/1766
+Repeated     0.0 100  45 0  Pull 1                           BUILD/1752          BUILD/1752
+Repeated     1.0  94  45 0  Fear 5782                        INTERRUPT/1766      INTERRUPT/1766
+Repeated     2.4  82  45 0  0.6s before second ability       BUILD/1752          BUILD/1752
+Repeated     3.0  72  45 0  Heal 2054 channel                INTERRUPT/1766      INTERRUPT/1766
+Repeated     5.4  51  45 0  0.6s before repeat               BUILD/1752          BUILD/1752
+Repeated     6.0  38  45 0  Heal 2054 channel repeats        INTERRUPT/1766      INTERRUPT/1766
+Repeated     6.8   0  45 0  Defeat                           HIDDEN              HIDDEN
+Repeated     7.8 100  45 0  Pull 2                           BUILD/1752          BUILD/1752
+Repeated     8.8  94  45 0  Fear 5782                        INTERRUPT/1766      INTERRUPT/1766
+Repeated    10.2  82  45 0  0.6s before second ability       BUILD/1752          BUILD/1752
+Repeated    10.8  72  45 0  Heal 2054 channel                INTERRUPT/1766      INTERRUPT/1766
+Repeated    13.2  51  45 0  0.6s before repeat               BUILD/1752          BUILD/1752
+Repeated    13.8  38  45 0  Heal 2054 channel repeats        INTERRUPT/1766      INTERRUPT/1766
+Repeated    14.6   0  45 0  Defeat                           HIDDEN              HIDDEN
+Repeated    15.6 100  45 0  Pull 3                           BUILD/1752          BUILD/1752
+Repeated    16.6  94  45 0  Fear 5782                        INTERRUPT/1766      INTERRUPT/1766
+Repeated    18.0  82  45 0  0.6s before second ability       BUILD/1752          SAVE/1752
+Repeated    18.6  72  45 0  Heal 2054 channel                INTERRUPT/1766      INTERRUPT/1766
+Repeated    21.0  51  45 0  0.6s before repeat               BUILD/1752          SAVE/1752
+Repeated    21.6  38  45 0  Heal 2054 channel repeats        INTERRUPT/1766      INTERRUPT/1766
+Repeated    22.4   0  45 0  Defeat                           HIDDEN              HIDDEN
+Doan         0.0 100  80 5  Before Arcane Bubble             BURST/14177         BURST/14177
+Doan         1.0  75  80 5  Bubble 9438, 5 CP                BURST/14177         CONTROL/9438         16.4 wasted
+Doan         2.0  75  90 5  Bubble 9438 still present        BURST/14177         CONTROL/9438         16.4 wasted
+Doan         5.1  75  90 5  Bubble expired                   BURST/14177         BURST/14177
+Doan         5.6  75  90 5  Detonation 9435 locked           SPEND/2098          SPEND/2098
+Doan low     0.0 100  10 0  Before Arcane Bubble             BURST/13750         BURST/13750
+Doan low     1.0  72  20 0  Bubble 9438, low Energy          BURST/13750         CONTROL/9438         16.4 wasted
+Adds         0.0 100 100 0  Single target                    BUILD/1752          BUILD/1752
+Adds         0.5 100 100 0  Engaged second enemy             HASTE/13877         HASTE/13877
+Adds         1.0 100 100 0  Polymorphed second enemy         BUILD/1752          BUILD/1752
+Adds         1.5 100 100 0  Restricted plate auras           BUILD/1752          BUILD/1752
+Adds         2.0 100 100 0  Unengaged bystander              BUILD/1752          BUILD/1752
+Adds         2.5 100 100 0  Engaged again                    HASTE/13877         HASTE/13877
+Adds         3.0 100 100 0  Sap on primary target            CONTROL/6770        CONTROL/6770
+Adds         3.5 100 100 0  Sap removed                      HASTE/13877         HASTE/13877
+Adds         4.0 100 100 0  Second enemy gone                BUILD/1752          BUILD/1752
+Guards       0.0 100  80 0  Uninterruptible                  BUILD/1752          BUILD/1752
+Guards       1.0 100  80 0  Interrupt flag hidden            BUILD/1752          BUILD/1752
+Guards       2.0 100  80 0  Kick range hidden                BUILD/1752          BUILD/1752
+Guards       3.0 100  80 0  Out of range                     RANGE/1752          RANGE/1752
+Guards       4.0 100  80 0  Kick cooling down                BUILD/1752          BUILD/1752
+Guards       5.0 100  80 0  Hidden NPC ID, known heal        INTERRUPT/1766      INTERRUPT/1766
+Guards       6.0 100  80 0  Visible heal                     INTERRUPT/1766      INTERRUPT/1766
+Guards       6.0 100   ? ?  Restricted resources             GUIDE/2098          GUIDE/2098
+Guards       6.0 100 100 3  Public resources restored        SPEND/2098          SPEND/2098

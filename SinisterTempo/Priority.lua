@@ -773,6 +773,7 @@ function ns.Choose(s)
         end
         return s.defense,"DEFEND",s.danger==0.85 and "PROJECTED_EVASION" or s.pressure and "RAPID_EVASION" or s.crowdCheck and "CROWD_EVASION" or nil
     end
+    if s.damageImmune then return "control","CONTROL","DAMAGE_IMMUNE" end
     if s.melee == false then return nil, "RANGE" end
     if s.stealth then
         for index,open in ipairs(ns.OpenerOrder(s)) do

@@ -353,3 +353,420 @@ ns.roster={
     [11502]={name="Ragnaros",hint="Check threat after knockback"},
     [10184]={name="Onyxia",spell=18435,warning="Breath · stay on the flank",hint="Stay on the flank away from breath and tail"},
 }
+
+-- Keep the original 350-entry encounter directory stable for its consumers.
+-- The active index includes outdoor enemies too. Roles and strengths explain
+-- a tactic, never prove interruptibility, immunity, extra targets or a phase.
+local profiles={}
+ns.enemyProfiles=profiles
+local function cast(npc,id,warning,phase,priority)
+    local b=profiles[npc]
+    b.spells=b.spells or {}
+    b.spells[id]={id=id,warning=warning,phase=phase,priority=priority}
+end
+local function aura(npc,id,warning,phase,immune)
+    local b=profiles[npc]
+    b.auras=b.auras or {}
+    b.auras[#b.auras+1]={id=id,warning=warning,phase=phase,immune=immune}
+end
+local function tactic(npc,strength,counter)
+    local b=profiles[npc]
+    b.strength,b.counter=strength,counter
+end
+local function add(id,name,role,strength,hint,zone)
+    profiles[id]={id=id,name=name,role=role,zone=zone,ordinary=role~="worldboss" and role~="boss",
+        strength=strength,hint=hint,counter=hint}
+end
+for id,b in pairs(ns.roster) do
+    profiles[id]=b
+    b.id,b.ordinary=id,b.role~=nil
+    if b.spell then
+        local phase=id==646 and "downtime" or b.priority=="heal" and "heal" or "danger"
+        cast(id,b.spell,b.warning,phase,b.priority)
+    end
+end
+for _,id in ipairs({11658,11659,11661,11662,11663,11664,11665,11666,11667,11668,11671,11672,11673,
+    12119,12143,12101,16168}) do profiles[id].ordinary=true end
+
+-- Vanilla baselines: https://classicdb.ch/?npc=<id> (Abilities) and
+-- https://classicdb.ch/?spell=<id>. Forever can change ranks or mechanics.
+-- Include a spell only for its specific creature. An instant cast may never
+-- have a readable cast bar. No timers are synthesized for such spells.
+local function heal(npc,id,name) cast(npc,id,name.." · check Kick","heal","heal") end
+local function bolt(npc,id,name) cast(npc,id,name.." · check Kick range","danger","danger") end
+local function snare(npc,id) cast(npc,id,"Net · keep an exit clear","danger","control") end
+local function wave(npc,id) heal(npc,id,"Healing Wave") end
+
+-- Outdoor quest targets, including both factions' early leveling areas.
+add(40,"Kobold Miner","melee","Pierce Armor","Leave room to disengage if armor drops")
+add(103,"Garrick Padfoot","tank","Defensive Stance","Clear the camp before committing cooldowns")
+add(116,"Defias Bandit","melee","Snap Kick","Keep the fight clear of the next patrol")
+add(448,"Hogger","melee","Charge and armor loss","Isolate Hogger before closing the gap")
+cast(448,6730,"Head Butt · check health","danger")
+cast(448,6016,"Pierce Armor · watch incoming hits","danger")
+add(471,"Mother Fang","melee","Web and poison","Clear an exit before the spider can root you")
+add(473,"Morgan the Collector","melee","Gouge and Backstab","Keep other attackers in front of you")
+add(474,"Defias Rogue Wizard","caster","Frostbolt slow","Close to Kick range before the next bolt")
+bolt(474,13322,"Frostbolt")
+add(476,"Kobold Geomancer","caster","Fireball","Use the tunnel corner to break line of sight")
+bolt(476,133,"Fireball")
+bolt(476,20793,"Fireball")
+add(504,"Defias Trapper","melee","Net and Backstab","Fight away from patrols before a net lands")
+snare(504,12024)
+add(513,"Murloc Netter","melee","Net and armor loss","Keep the shoreline clear before engaging")
+snare(513,12024)
+add(589,"Defias Pillager","caster","Heavy Fireball damage","Break line of sight or close for Kick")
+bolt(589,20793,"Fireball")
+add(590,"Defias Looter","melee","Disarm and Backstab","Face the looter and watch weapon availability")
+cast(590,6713,"Disarm · recheck builders","danger")
+add(573,"Foe Reaper 4000","melee","Trample","Isolate the harvester before entering melee")
+add(453,"Riverpaw Mystic","healer","Healing Wave and Lightning Bolt","Save Kick for the heal when safe")
+wave(453,11986)
+cast(453,9532,"Lightning Bolt · watch for a heal")
+add(456,"Murloc Minor Oracle","healer","Healing Wave","Watch for a heal while fighting nearby murlocs")
+wave(456,332)
+cast(456,9532,"Lightning Bolt · watch for a heal")
+add(545,"Murloc Tidecaller","healer","Frost Nova and Healing Wave","Stay near the caster and cover the heal")
+wave(545,913)
+cast(545,122,"Frost Nova · recheck melee range","danger")
+add(430,"Redridge Mystic","healer","Lightning Bolt and Healing Wave","Reserve Kick for a confirmed heal")
+wave(430,547)
+cast(430,20802,"Lightning Bolt · watch for a heal")
+add(441,"Black Dragon Whelp","caster","Fireball","Close to interrupt range before spending Energy")
+bolt(441,20793,"Fireball")
+add(450,"Defias Renegade Mage","caster","Fireball and Fire Shield","Watch health during repeated melee swings")
+for _,id in ipairs({143,145,20793}) do bolt(450,id,"Fireball") end
+add(533,"Nightbane Shadow Weaver","caster","Shadow Bolt and lingering damage","Interrupt the bolt if the next hit is unsafe")
+bolt(533,9613,"Shadow Bolt")
+add(574,"Naraxis","melee","Web and poison","Fight away from other spiders before a root")
+add(1200,"Morbent Fel","caster","Unholy Shield","Check the quest item before opening")
+add(1165,"Stonesplinter Geomancer","caster","Flamestrike","Leave the fire before rejoining melee")
+cast(1165,11829,"Flamestrike · move clear","danger","danger")
+add(1538,"Scarlet Friar","healer","Lesser Heal","Keep Energy for a visible healing cast")
+heal(1538,2052,"Lesser Heal")
+add(1539,"Scarlet Neophyte","caster","Frostbolt","Close the gap before the next slow")
+bolt(1539,13322,"Frostbolt")
+add(1753,"Maggot Eye","caster","Life Harvest","Watch your health before pushing deeper")
+cast(1753,3243,"Life Harvest · check Kick","danger","danger")
+add(3118,"Dustwind Storm Witch","caster","Lightning Bolt","Close the gap without pulling other harpies")
+bolt(3118,9532,"Lightning Bolt")
+add(3192,"Lieutenant Benedict","tank","Blocking and Shield Bash","Clear the room before committing burst")
+add(3196,"Burning Blade Neophyte","caster","Immolate","Check fire damage before another pull")
+bolt(3196,348,"Immolate")
+add(3205,"Zalazane","healer","Shrink and Healing Wave","Hold Kick for Healing Wave when safe")
+wave(3205,332)
+cast(3205,7289,"Shrink · check damage output")
+add(3206,"Voodoo Troll","healer","Lightning Shield and Healing Wave","Watch reflected damage while covering the heal")
+wave(3206,332)
+add(3253,"Silithid Harvester","pack","Harvester Swarm","Check for new attackers before cleaving")
+cast(3253,7278,"Harvester Swarm · check adds","adds")
+add(3271,"Razormane Mystic","healer","Healing Wave and Lightning Shield","Check remaining health before trading hits")
+wave(3271,547)
+add(3272,"Kolkar Wrangler","ranged","Net and ranged attacks","Avoid chasing the wrangler through the camp")
+snare(3272,12024)
+add(3273,"Kolkar Stormer","caster","Lightning Cloud and Lightning Bolt","Move clear of the cloud before re-engaging")
+bolt(3273,9532,"Lightning Bolt")
+cast(3273,6535,"Lightning Cloud · move clear","danger","danger")
+add(3278,"Witchwing Slayer","melee","Execute","Disengage before health becomes critical")
+add(3394,"Barak Kodobane","ranged","Net and ranged attacks","Pull away from nearby centaurs before a net")
+snare(3394,6533)
+add(3458,"Razormane Seer","healer","Healing Ward","Check for a ward before spending cooldowns")
+cast(3458,6274,"Healing Ward · check totems","adds")
+add(595,"Bloodscalp Hunter","ranged","Net and Enrage","Fight in a cleared spot to avoid extra pulls")
+snare(595,6533)
+aura(595,8599,"Enrage · watch health","danger")
+add(672,"Skullsplitter Spiritchaser","healer","Healing Wave and Lightning Bolt","Save Kick for a heal when safe")
+wave(672,11986)
+cast(672,9532,"Lightning Bolt · watch for a heal")
+add(780,"Skullsplitter Mystic","healer","Healing Wave and Lightning Bolt","Stay close enough to interrupt a heal")
+wave(780,11986)
+cast(780,9532,"Lightning Bolt · watch for a heal")
+add(781,"Skullsplitter Headhunter","ranged","Net and Head Crack","Check nearby enemies before closing the gap")
+snare(781,6533)
+
+-- Deadmines. A summon cast is a warning to look for adds, never a count.
+add(3586,"Miner Johnson","boss","Pierce Armor","Check the tank before committing to melee",1581)
+add(2520,"Remote-Controlled Golem","pack","Additional attacker","Confirm the tank has the add before cleaving",1581)
+add(1726,"Defias Magician","caster","Fireball and Living Flame","Check for a summon before spending Kick",40)
+add(619,"Defias Conjurer","caster","Fireball and Voidwalker","Check the summoned target before cleaving",40)
+add(625,"Undead Dynamiter","ranged","Dynamite","Give the blast room before closing the gap",40)
+add(626,"Foreman Thistlenettle","melee","Draw of Thistlenettle","Clear the miners before engaging the foreman",40)
+cast(1726,5110,"Living Flame · check adds","adds","danger")
+bolt(1726,9053,"Fireball")
+cast(619,5108,"Voidwalker · check adds","adds","danger")
+bolt(619,9053,"Fireball")
+cast(625,7395,"Dynamite · move clear","danger")
+for _,id in ipairs({639,642,643,644,645,646,647,1763}) do profiles[id].zone=1581 end
+tactic(639,"Blackguard reinforcements","Check the guards and crowd control before cleaving")
+cast(639,5200,"VanCleef's Allies · check guards","adds")
+tactic(642,"Fear and a second target","Keep room for fear and save Energy for Sneed")
+cast(642,7399,"Terrify · mind the patrols","danger","control")
+cast(642,5141,"Eject Sneed · recheck target","adds")
+cast(643,6713,"Disarm · recheck builders","danger")
+cast(644,6304,"Slam · check tank health","danger")
+tactic(645,"Self-healing","Reserve Kick for Cookie's Cooking")
+heal(645,5174,"Cookie's Cooking")
+cast(645,6306,"Acid Splash · check health")
+tactic(646,"Stomp and weapon changes","Wait for the tank to recover after Stomp")
+cast(646,6435,"Smite Slam · watch the tank","danger")
+cast(647,5208,"Poisoned Harpoon · watch health")
+cast(647,15496,"Cleave · avoid the front","danger")
+cast(1763,5213,"Molten Metal · check attack speed")
+cast(622,3605,"Golem summon · check adds","adds","danger")
+cast(1729,11829,"Flamestrike · move clear","danger","danger")
+cast(1732,122,"Frost Nova · recheck melee range","danger")
+cast(1732,2138,"Fire Blast · check health")
+cast(636,1833,"Cheap Shot · watch the guards","danger")
+aura(634,5115,"Battle Command · watch the pack","danger")
+
+-- Scarlet Monastery. Scripted boss pairs and phase markers cross-checked
+-- with cmangos/mangos-classic, src/game/AI/ScriptDevAI/scripts/
+-- eastern_kingdoms/scarlet_monastery/boss_{arcanist_doan,herod,mograine_and_whitemane}.cpp
+for _,id in ipairs({3974,3975,3976,3977,3983,4542,4543,6487,6490}) do profiles[id].zone=796 end
+add(4299,"Scarlet Chaplain","healer","Renew and shielding","Check for a fresh shield before spending burst",796)
+add(4300,"Scarlet Wizard","caster","Arcane Explosion","Leave melee if nearby damage spikes",796)
+add(4303,"Scarlet Abbot","healer","Heal and Renew","Keep Kick available for Heal",796)
+add(4306,"Scarlet Torturer","caster","Immolate","Check for lingering damage before the next pull",796)
+heal(4303,6064,"Heal")
+cast(4300,8439,"Arcane Explosion · check health","danger")
+bolt(4306,9276,"Immolate")
+bolt(4306,17883,"Immolate")
+bolt(4289,9053,"Fireball")
+cast(4289,8422,"Flamestrike · move clear","danger","danger")
+bolt(4291,9053,"Fireball")
+cast(4291,8131,"Mana Burn · check the healer","danger","danger")
+heal(4292,15493,"Holy Light")
+cast(4294,8364,"Blizzard · move clear","danger","danger")
+bolt(4294,9672,"Frostbolt")
+heal(4296,6063,"Heal")
+cast(4296,9734,"Holy Smite · watch for a heal")
+tactic(3977,"Healing and resurrection","Save Kick for Heal and watch for Mograine's return")
+cast(3977,12039,"Heal · Whitemane","heal","heal")
+cast(3977,9256,"Deep Sleep · expect resurrection","downtime")
+cast(3977,9232,"Resurrection · watch Mograine","adds")
+cast(3977,9481,"Holy Smite · watch for Heal")
+tactic(3976,"Divine Shield and a returning phase","Check the shield and tank before using cooldowns")
+aura(3976,1020,"Divine Shield · wait for expiry","downtime",true)
+aura(3976,642,"Divine Shield · wait for expiry","downtime",true)
+cast(3976,5589,"Hammer · check the tank","danger")
+tactic(3975,"Whirlwind and Enrage","Move clear during Whirlwind and recheck range")
+aura(3975,8989,profiles[3975].warning,"danger")
+aura(3975,8269,"Enrage · check defenses","danger")
+aura(3975,8599,"Enrage · check defenses","danger")
+cast(3975,22540,"Cleave · avoid the front","danger")
+cast(3975,15579,"Cleave · avoid the front","danger")
+tactic(6487,"Arcane Bubble and Detonation","Leave melee during the bubble and wait out Detonation")
+aura(6487,9438,"Arcane Bubble · move clear","downtime",true)
+cast(6487,13323,"Polymorph · check Kick","danger","control")
+cast(6487,8988,"Silence · watch the healer","danger")
+cast(6487,9433,"Arcane Explosion · check health","danger")
+heal(4542,12039,"Heal")
+cast(4542,8282,"Curse of Blood · watch damage")
+bolt(4543,9613,"Shadow Bolt")
+cast(4543,8814,"Flame Spike · move clear","danger","danger")
+cast(4543,12470,"Fire Nova · leave melee","danger")
+
+-- Cross-dungeon cast catalog. Shared names do not imply shared spell IDs.
+-- In particular, save the high-priority label for the heal or control
+-- spell on enemies that also have a routine offensive cast.
+local function control(npc,id,name)
+    cast(npc,id,name.." · check control","danger","control")
+end
+local function summon(npc,id,name) cast(npc,id,name.." · check adds","adds") end
+local function nova(npc,id) cast(npc,id,"Fire Nova · leave melee","danger") end
+local function chain(npc,id) cast(npc,id,"Lightning · check spacing","danger","danger") end
+for _,id in ipairs({3671,3670,3673}) do
+    heal(id,id==3673 and 6778 or 5187,"Healing Touch")
+    control(id,700,"Sleep")
+    cast(id,9532,"Lightning Bolt · watch for a heal")
+end
+control(3669,8040,"Slumber")
+bolt(3669,9532,"Lightning Bolt")
+control(3654,7967,"Nightmare")
+control(3654,7399,"Terrify")
+chain(3674,6254)
+control(1663,5246,"Shout")
+control(1663,19134,"Shout")
+aura(1696,8599,"Enrage · watch health","danger")
+cast(1716,7964,"Smoke Bomb · recheck position")
+chain(1717,421)
+cast(1717,6742,"Bloodlust · watch incoming hits")
+cast(3914,7295,"Soul Drain · check Kick","danger","danger")
+for _,id in ipairs({7487,7488,7489}) do summon(3927,id,"Worg call") end
+bolt(4275,22709,"Void Bolt")
+bolt(4275,7588,"Void Bolt")
+control(4275,7621,"Arugal's Curse")
+heal(4278,1026,"Holy Light")
+cast(4278,5588,"Hammer · check the tank","danger")
+cast(3887,7068,"Veil · check healing pressure")
+bolt(4799,9613,"Shadow Bolt")
+cast(4799,8129,"Mana Burn · watch the healer","danger","danger")
+heal(4809,2055,"Heal")
+bolt(4811,9672,"Frostbolt")
+summon(4811,8372,"Aqua Guardian")
+control(4813,7645,"Dominate Mind")
+cast(4813,9613,"Shadow Bolt · watch for control")
+cast(4829,3815,"Poison Cloud · move clear","danger")
+aura(4829,3490,"Rage · watch the tank","danger")
+chain(4831,8435)
+cast(4831,865,"Frost Nova · recheck range","danger")
+control(4832,8399,"Sleep")
+cast(4832,15587,"Mind Blast · watch for Sleep")
+snare(6243,6533)
+chain(4421,8292)
+cast(4421,8358,"Mana Spike · check the healer")
+control(4428,14515,"Dominate Mind")
+cast(4428,9613,"Shadow Bolt · watch for control")
+cast(4440,4971,"Healing Ward · check totems","adds")
+cast(6229,16169,"Smash · avoid the front","danger")
+cast(6229,8374,"Smash · avoid the front","danger")
+chain(6235,11085)
+cast(6235,11082,"Megavolt · check spacing","danger")
+cast(7800,10101,"Knock Away · check threat","danger")
+cast(7800,11130,"Knock Away · check threat","danger")
+cast(4848,9081,"Shadow Volley · check Kick","danger","danger")
+cast(4848,15800,"Mana Burn · check the healer","danger","danger")
+chain(4854,8292)
+bolt(4854,9532,"Lightning Bolt")
+chain(6910,15117)
+chain(6910,16006)
+bolt(6910,15801,"Lightning Bolt")
+summon(7023,10061,"Obsidian Shard")
+nova(7291,11969)
+bolt(7335,9053,"Fireball")
+cast(7335,6725,"Flame Spike · move clear","danger","danger")
+bolt(7337,9613,"Shadow Bolt")
+summon(7337,12420,"Skeletal Servant")
+bolt(7341,9672,"Frostbolt")
+bolt(7342,9532,"Lightning Bolt")
+summon(7342,12258,"Shadowcaster")
+control(7354,7645,"Dominate Mind")
+heal(7354,12039,"Heal")
+cast(7355,12252,"Web Spray · check range","danger")
+bolt(7357,12466,"Fireball")
+nova(7357,12470)
+aura(8567,12795,"Enrage · watch health","danger")
+bolt(5648,12471,"Shadow Bolt")
+heal(5650,17843,"Flash Heal")
+cast(5650,11899,"Healing Ward · check totems","adds")
+for _,id in ipairs({7271,7795}) do
+    wave(id,12491)
+    cast(id,15245,"Shadow Volley · watch health","danger")
+    cast(id,12739,"Shadow Bolt · watch for a heal")
+end
+cast(7267,11837,"Wide Slash · avoid the front","danger")
+cast(7267,15496,"Cleave · avoid the front","danger")
+wave(5259,11986)
+control(5259,11641,"Hex")
+cast(5259,12058,"Lightning · check spacing")
+heal(5269,11642,"Heal")
+heal(5273,12039,"Heal")
+for _,id in ipairs({5269,5273}) do
+    cast(id,11660,"Shadow Bolt · watch for a heal")
+    cast(id,9613,"Shadow Bolt · watch for a heal")
+end
+summon(5273,12151,"Skeleton")
+control(5271,12096,"Fear")
+summon(5271,12095,"Spirit")
+control(5710,12480,"Hex of Jammal'an")
+cast(5710,12468,"Flamestrike · move clear","danger","danger")
+bolt(5711,11660,"Shadow Bolt")
+for _,id in ipairs({5719,5720,5721,5722}) do
+    cast(id,12882,"Wing Flap · check threat","danger")
+    cast(id,(id==5719 or id==5722) and 12884 or 16359,"Acid Breath · flank","danger")
+end
+control(8443,12888,"Insanity")
+cast(12201,21909,"Dust Field · leave melee","danger")
+control(12201,21869,"Repulsive Gaze")
+summon(13282,21707,"Noxxion Spawns")
+cast(13282,21687,"Toxic Volley · check health","danger")
+heal(8894,8812,"Heal")
+heal(8894,10961,"Prayer of Healing")
+cast(8894,10947,"Mind Blast · watch for a heal")
+cast(9019,17492,"Hand · check the tank","danger")
+control(9236,16097,"Hex")
+cast(9236,16098,"Curse of Blood · watch damage")
+nova(10363,23462)
+cast(10363,23023,"Conflagration · check threat","danger")
+cast(10363,20691,"Cleave · avoid the front","danger")
+control(10813,15398,"Psychic Scream")
+control(10813,9256,"Deep Sleep")
+cast(10813,20741,"Shadow Volley · check health","danger","danger")
+cast(10472,17228,"Shadow Volley · check Kick","danger","danger")
+cast(10472,17682,"Drain Mana · check healer","danger","danger")
+bolt(1853,10212,"Arcane Missiles")
+cast(1853,18702,"Curse · check dispel")
+control(11487,7645,"Dominate Mind")
+cast(11487,22919,"Mind Flay · watch for control")
+cast(11490,22651,"Sacrifice · check ally","danger")
+cast(11490,22478,"Intense Pain · watch health")
+cast(11492,22691,"Disarm · recheck builders","danger")
+cast(11492,10101,"Knock Away · check threat","danger")
+
+-- Raid and outdoor bosses. References in the same scripts tree:
+-- eastern_kingdoms/{boss_kazzak,molten_core/boss_ragnaros}.cpp,
+-- kalimdor/{boss_azuregos,temple_of_ahnqiraj/boss_{cthun,ouro}}.cpp.
+add(6109,"Azuregos","worldboss","Teleport and frost breath","Recheck threat after teleport and stay off the front")
+cast(6109,21147,"Arcane Vacuum · recheck threat","danger")
+cast(6109,21097,"Manastorm · move clear","danger")
+cast(6109,21099,"Frost Breath · stay on the flank","danger")
+cast(6109,22479,"Frost Breath · stay on the flank","danger")
+add(12397,"Lord Kazzak","worldboss","Soul capture and Berserk","Avoid deaths and recheck the tank before burst")
+cast(12397,21341,"Shadow Volley · watch health","danger")
+cast(12397,21063,"Reflection · check dispel","danger")
+aura(12397,21340,"Berserk · check survival","danger")
+cast(11983,23339,"Wing Buffet · check threat","danger")
+cast(11982,19408,"Panic · prepare for fear")
+cast(12118,19703,"Curse · check Energy cost")
+cast(10184,22686,"Roar · watch the floor")
+cast(10184,15847,"Tail Sweep · stay on the flank","danger")
+for _,id in ipairs({11982,11981,14020,15516,12056}) do
+    local b=profiles[id]
+    aura(id,b.spell,b.warning,"danger")
+end
+tactic(11502,"Knockback and submerge","Look for Sons of Flame while the boss is submerged")
+cast(11502,20566,"Wrath · watch knockback","danger")
+cast(11502,21108,"Sons of Flame · check adds","adds")
+aura(11502,21859,"Submerged · check adds","downtime",true)
+-- 21107 is the fade effect. Only 21859 grants school immunity.
+aura(11502,21107,"Submerged · check adds","downtime")
+cast(15517,26103,"Sweep · check threat","danger")
+cast(15517,26102,"Sand Blast · avoid the front","danger")
+aura(15517,26615,"Berserk · check health","danger")
+cast(15589,26134,"Eye Beam · spread out","danger")
+cast(15589,26152,"Eye Tentacles · check adds","adds")
+tactic(15727,"Protected body and tentacles","Check the vulnerability aura before spending cooldowns")
+cast(15727,26768,"Giant Eye · check adds","adds")
+aura(15727,26235,"Vulnerable · check burst window","burst")
+
+-- AreaTable reference IDs from https://classicdb.ch/?zone=<id>. Outdoor
+-- areas are context only. Creatures can roam or be pulled across borders.
+for area,ids in pairs({
+    [12]={40,103,116,448,471,473,474,476},[40]={504,513,589,590,573,453,456},
+    [44]={545,430,441},[10]={533,574,1200},[38]={1165},[85]={1538,1539,1753},
+    [14]={3118,3192,3196,3205,3206},[17]={3253,3271,3272,3273,3278,3394,3458},
+    [33]={595,672,780,781},[16]={6109},[4]={12397},
+    [209]={3886,3887,3914,3927,4274,4275,4278,4279},
+    [491]={4421,4422,4424,4428},[717]={1663,1666,1696,1716,1717},
+    [718]={3653,3654,3669,3670,3671,3673,3674},[719]={4829,4831,4832,4887,6243},
+    [721]={6229,6235,7079,7361,7800},[722]={7354,7355,7356,7357,7358,8567},
+    [1176]={7267,7271,7272,7273,7275,7795,8127},
+    [1337]={2748,4854,6906,6907,6908,6910,7023,7206,7228,7291},
+    [1477]={5709,5710,5711,5719,5720,5721,5722,8443},
+    [1583]={9196,9236,9237,9568,9736,9816,10268,10339,10363,10429,10430},
+    [1584]={9019,9024,9025,9027,9028,9029,9030,9031,9032,9033,9041,9056,9156,9499,9502,9537,9938},
+    [1977]={11380,11382,14507,14509,14510,14515,14517,14834,14988,15082,15083,15084,15085,15114},
+    [2017]={10435,10436,10437,10438,10439,10440,10813},
+    [2057]={1853,10502,10503,10504,10505,10508,11622},
+    [2100]={12201,13282},[2159]={10184},
+    [2557]={11486,11487,11488,11489,11490,11492,11496,11501,14324,14327},
+    [2677]={11583,11981,11983,12017,12435,13020,14020,14601},
+    [2717]={11502,11658,11659,11661,11662,11663,11664,11665,11666,11667,11668,11671,11672,
+        11673,11982,12018,12056,12098,12101,12118,12119,12143,12259,12264},
+    [3428]={15263,15275,15276,15299,15509,15510,15511,15516,15517,15543,15544,15589,15727},
+    [3429]={15339,15340,15341,15348,15369,15370,15389,15390,15391,15392},
+    [3456]={15928,15931,15932,15936,15952,15953,15954,15956,15989,15990,16011,16028,16060,
+        16061,16062,16063,16064,16065,16168},
+}) do
+    for _,id in ipairs(ids) do profiles[id].zone=area end
+end

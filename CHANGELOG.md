@@ -1,5 +1,38 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 17.0.0 · Predator
+
+[Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-WoW-Forever.zip) · [Try the HUD](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-Predator.html) · [Explore the settings](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-Help.html)
+
+![Main and off-hand controls on the preparation display](https://raw.githubusercontent.com/Fict513/SinisterTempo/v17.0.0/pictures/predator.png)
+
+**WoW Forever prerelease · Interface 16001.** Close the game and extract the SinisterTempo folder into `World of Warcraft\_forever_\Interface\AddOns`. Download the optional HTML previews separately. [Illustrated setup](https://github.com/Fict513/SinisterTempo/blob/v17.0.0/README.md)
+
+### Get started
+
+- **Automatic recommendations.** Use `/stempo auto on` outside combat. Auto preserves the saved preference and starts off on a new character. Use Adaptive Combat in your usual Leveling or Long fights mode. An explicit encounter preset, Short fights or a hold takes priority. Your target, attacks and movement stay under your control.
+- **Enemy information.** Hover your selected enemy outside combat to see a short counter when available. Use `/stempo enemy` to separate possible mechanics from observed history. Use `/stempo why` for the current recommendation.
+- **Weapon poisons.** Once you know Poisons and reach level 20, the two buttons appear above the rotation outside combat. They work without a target. MH starts on Instant and OH on Crippling. Right-click either bottle to choose Instant, Crippling, Deadly or Mind-numbing for that hand. Left-click to apply the highest usable rank of that choice in your bags. Confirm any replacement in WoW. Changing the selection never applies it.
+- **Warnings.** The number beside each bottle is bag stock for the selected rank. The timer describes the current weapon coating. Hover to compare the two and check charges. Orange indicates two or fewer vials, ten or fewer charges or at most five minutes left. The button waits for an observed change before showing success. Unknown coatings and Wound are protected. Hide the buttons in WoW Settings under **Cooldowns and interrupts → Clickable weapon poisons**. The `/stempo poisons off` command controls reminders separately.
+- **Kick.** Keep your existing preference or use `/stempo kick predictive` for timing advice. After two comparable kills, a repeating priority cast can briefly reserve Energy. The reserve expires if the spell never starts. A ready Kick prompt still requires a live interruptible cast in range.
+- **Immunity notes.** Use `/stempo immune stun`, `bleed`, `poison`, `gouge` or `kick` for a confirmed immunity. A generic Immune message never identifies the ability. Use `/stempo immune clear` on that enemy, or `/stempo immune reset` for all marks. `/stempo learn reset` separately clears learned history and trials.
+
+### What changes in combat
+
+The poison controls hide. The main icon stays click-through. A Defias Pillager with a locked Fireball gets a warning. An interruptible heal from Whitemane can get a Kick prompt. Doan’s active Arcane Bubble pauses offensive prompts. An add warning alone cannot authorize Blade Flurry. Auto checks range, engagement and visible control before allowing it.
+
+The index contains 404 creatures. 162 have exact cast or aura references, covering 275 creature and cast combinations and 21 creature and aura combinations. Other profiles provide hints. Classic reference data may differ in Forever. Restricted or unknown information limits the advice. Previously observed retreats require matching English monster emotes and a readable identity.
+
+### Validation
+
+All 472 offline suites passed. [The 52-checkpoint replay](https://github.com/Fict513/SinisterTempo/blob/v17.0.0/validation/comparison.txt) prompted all 14 eligible interrupts and none of the seven ineligible ones. Major cooldown suggestions during Arcane Bubble fell from three to zero. Scripted Energy caps stayed at 14. Icon changes increased from 34 to 35 across 46 transitions.
+
+[Paired timing](https://github.com/Fict513/SinisterTempo/blob/v17.0.0/validation/performance.txt) measured 30.08 microseconds per update in both versions on the steady multiple-enemy benchmark. The target is 25 microseconds. These checks measure offline behavior and cannot establish live DPS, XP per hour or actual interrupts.
+
+Live acceptance is pending for hand targeting, enchant replacement prompts, combat transitions, gamepad cursor interaction, actual scaling, protected UI errors and the encounter data. The preview uses illustrative spell and bottle icons.
+
+ZIP SHA-256 `5508350B9D1488AD6D2A440976ECC70816767B94F56E1FF414A47AFACD8F1E61`
+
 ## Sinister Tempo 16.4.0 · Simple settings
 
 [Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-WoW-Forever.zip) · [Illustrated setup](https://github.com/Fict513/SinisterTempo/blob/v16.4.0/README.md) · [Download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-Help.html)

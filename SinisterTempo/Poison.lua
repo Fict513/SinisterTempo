@@ -11,15 +11,21 @@ L.poisonUnavailable = "Poison status unavailable."
 L.poisonSkill = "Requires level 20 and the Poisons skill."
 L.poisonCombat = "Check poisons out of combat."
 
--- Enchant IDs, not spell or item IDs. Unknown coatings may be intentional.
+-- Each row is {item ID, minimum level, temporary enchant ID}, lowest rank first.
+-- https://nether.wowhead.com/forever/tooltip/item/6947 (substitute each item ID)
 -- https://warcraft.wiki.gg/wiki/EnchantId/Enchant_IDs
-local poison = {
-    [323]=true, [324]=true, [325]=true, [623]=true, [624]=true, [625]=true, -- Instant
-    [7]=true, [8]=true, [626]=true, [627]=true, [2630]=true, -- Deadly
-    [22]=true, [603]=true, -- Crippling
-    [35]=true, [23]=true, [643]=true, -- Mind-numbing
-    [703]=true, [704]=true, [705]=true, [706]=true, -- Wound
+ns.coatingRanks = {
+    instant={{6947,20,323},{6949,28,324},{6950,36,325},{8926,44,623},{8927,52,624},{8928,60,625}},
+    crippling={{3775,20,22},{3776,50,603}},
+    deadly={{2892,30,7},{2893,38,8},{8984,46,626},{8985,54,627},{20844,60,2630}},
+    mind={{5237,24,35},{6951,38,23},{9186,52,643}},
 }
+local poison = {}
+for kind, ranks in pairs(ns.coatingRanks) do
+    for rank,row in ipairs(ranks) do poison[row[3]]={kind=kind,rank=rank} end
+end
+-- Recognise Wound for the passive readout, leave its application to the player.
+for rank=1,4 do poison[702+rank]={kind="wound",rank=rank} end
 
 local function readable(v)
     return issecretvalue and not issecretvalue(v) and canaccessvalue and canaccessvalue(v)
@@ -35,9 +41,18 @@ local function read(fn, ...)
     if ok and readable(v) then return v end
 end
 
-local function inspect(slot, weaponSlot, equipLoc)
+-- Read only the requested equipped weapon. Never infer an active poison from
+-- the player's selection, bag contents, click, or the opposite weapon.
+function ns.EquippedCoating(slot)
+    if slot~=16 and slot~=17 then return end
+    local slots=Enum.WeaponSlot
+    if not (slots and Enum.ItemEnchantType and C_Item and C_Item.GetWeaponEnchantInfo
+            and C_Item.GetItemInfoInstant and GetInventoryItemID) then return end
+    local weaponSlot=slots[slot==16 and "MainHand" or "OffHand"]
+    local equipLoc=slot==16 and "INVTYPE_WEAPONMAINHAND" or "INVTYPE_WEAPONOFFHAND"
+    if type(weaponSlot)~="number" then return end
     local id = read(GetInventoryItemID, "player", slot)
-    if type(id)~="number" or not (id>0) then return end
+    if type(id)~="number" or not (id>0 and id%1==0) then return end
     local ok, _, _, _, loc = pcall(C_Item.GetItemInfoInstant, id)
     if not ok or not readable(loc) or (loc~="INVTYPE_WEAPON" and loc~=equipLoc) then return end
 
@@ -46,6 +61,7 @@ local function inspect(slot, weaponSlot, equipLoc)
     local list = read(C_Item.GetWeaponEnchantInfo, weaponSlot)
     if not inspectable(list) then return end
     local kinds, status, remaining = Enum.ItemEnchantType, L.poisonMissing
+    local result={weaponID=id,kind="none"}
     for _, row in pairs(list) do
         if not inspectable(row) or not readable(row.hasEnchant) or type(row.hasEnchant)~="boolean" then return end
         if row.hasEnchant then
@@ -53,21 +69,32 @@ local function inspect(slot, weaponSlot, equipLoc)
             if not readable(kind) then return end
             if kind==kinds.Temporary or kind==kinds.Imbue then
                 local enchant = row.enchantID
-                if not readable(enchant) or type(enchant)~="number" then return end
-                if poison[enchant] then
+                if not readable(enchant) or type(enchant)~="number" or not (enchant%1==0) then return end
+                local match=poison[enchant]
+                if match then
                     local ms = row.timeLeft
-                    if not readable(ms) or type(ms)~="number" or not (ms>0) then return end
-                    status = ms<=300000 and L.poisonSoon or L.poisonActive
+                    if not readable(ms) or type(ms)~="number" or not (ms>0 and ms<86400000) then return end
                     remaining=math.min(remaining or ms,ms)
+                    status = remaining<=300000 and L.poisonSoon or L.poisonActive
                 elseif status==L.poisonMissing then
                     status = L.poisonUnknown
+                end
+                -- Multiple active non-permanent effects are ambiguous. Preserve
+                -- legacy reminders, but never offer to overwrite this weapon.
+                if result.kind~="none" or not match then
+                    result={weaponID=id,kind="unknown"}
+                else
+                    result.kind,result.rank,result.enchantID,result.ms=match.kind,match.rank,enchant,remaining
+                    local n=row.charges
+                    if readable(n) and type(n)=="number" and n>=0 and n%1==0 then result.charges=n end
                 end
             elseif kind~=kinds.Permanent then
                 return
             end
         end
     end
-    return status,remaining
+    result.status=status
+    return result
 end
 
 -- One warning per hand and condition. A confirmed refresh rearms that hand.
@@ -93,9 +120,10 @@ function ns.CheckPoisons(manual)
         return
     end
     local lines = {}
-    local function check(slot, weaponSlot, loc, hand)
-        local status,ms = inspect(slot, weaponSlot, loc)
-        if not status then return end
+    local function check(slot, hand)
+        local info=ns.EquippedCoating(slot)
+        if not info then return end
+        local status,ms=info.status,info.ms
         local warning = status==L.poisonMissing or status==L.poisonSoon
         if manual or (warning and previous[slot]~=status) then
             local suffix=""
@@ -107,8 +135,8 @@ function ns.CheckPoisons(manual)
         end
         if warning or status==L.poisonActive then previous[slot] = status end
     end
-    check(16, slots.MainHand, "INVTYPE_WEAPONMAINHAND", L.poisonMain)
-    check(17, slots.OffHand, "INVTYPE_WEAPONOFFHAND", L.poisonOff)
+    check(16, L.poisonMain)
+    check(17, L.poisonOff)
     if #lines>0 then
         print(L.poisonHeader..table.concat(lines, "   "))
     elseif manual then

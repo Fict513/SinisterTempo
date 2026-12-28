@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Sinister Tempo
 ## IconTexture: Interface\AddOns\SinisterTempo\Media\Badge.tga
-## Notes: Cadence. Every strike on time. PvE Rogue rotation advisor for WoW Forever. Use /stempo panel.
-## Version: 16.4.0
+## Notes: Predator. Enemy-aware recommendations and player-controlled poisons. PvE Rogue rotation advisor for WoW Forever. Use /stempo panel.
+## Version: 17.0.0
 ## SavedVariablesPerCharacter: SinisterTempoDB
 
 Locale.lua
@@ -32,6 +32,7 @@ Immunity.lua
 KeyHints.lua
 Training.lua
 Poison.lua
+Coatings.lua
 Tooltips.lua
 Display.lua
 Practice.lua
@@ -43,6 +44,8 @@ Minimap.lua
 Widgets.lua
 Scorecard.lua
 Roster.lua
+Predator.lua
+Bestiary.lua
 Apex.lua
 Lab.lua
 Review.lua
@@ -80,4 +83,5 @@ Studio.lua
 Panel.lua
 Quick.lua
 Reports.lua
+Hunt.lua
 Main.lua
