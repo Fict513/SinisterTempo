@@ -11,6 +11,7 @@ local function finite(v,lo,hi)
 end
 
 function ns.InitLearning(reset)
+    if ns.InitOutlook then ns.InitOutlook(reset) end
     if ns.InitBestiary then ns.InitBestiary(reset) end
     if ns.InitTrials then ns.InitTrials(reset) end
     if ns.InitPlaybook then ns.InitPlaybook(reset) end
@@ -105,6 +106,7 @@ function ns.FinishPull(now)
     -- One deadline and one observed death. Ignore partial or stalled samples.
     local dt=now-a.time
     if dt<1 or dt>180 or now-a.seen>2.5 or a.drops<2 then return end
+    if ns.FinishOutlook then ns.FinishOutlook(a,now) end
     if ns.FinishBestiary then ns.FinishBestiary(a,now) end
     ns.FinishPrecision(a,now)
     ns.RecordKill(a,now)

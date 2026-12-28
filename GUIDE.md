@@ -1,20 +1,31 @@
-# Sinister Tempo 17.0.0 · Detailed guide
+# Sinister Tempo 18.0.0 · Detailed guide
 
 [⬅ Illustrated setup](README.md) · [Offline tests](#offline-test-selection)
 
 A PvE rotation advisor for Combat Rogues in WoW Forever. Keep one clear action cue, review the last fight or compare how two strategies perform across similar fights. You choose every target, ability and item.
 
-**[Download Sinister Tempo 17.0.0](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v17.0.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
+**[Download Sinister Tempo 18.0.0](https://github.com/Fict513/SinisterTempo/releases/download/v18.0.0/SinisterTempo-18.0.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v18.0.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
 
-**Prerelease** for interface 16001. All 472 offline Lua suites passed on the packaged copy. The packaged offline benchmark with Auto off measured 30.50 µs per update, above the 25 µs target. In-game checks remain open.
+**Prerelease** for interface 16001. The packaged build passed 477 Lua test scripts. One of those scripts ran 920 individually selectable NPC scenario suites. Live verification remains open.
 
 ## Install and start
 
 1. Close the game. Extract the linked addon ZIP into `World of Warcraft\_forever_\Interface\AddOns`. GitHub's automatic source archives add an extra wrapper.
 2. Confirm the manifest is at `AddOns\SinisterTempo\SinisterTempo.toc`, then launch the game and enable Sinister Tempo on your Rogue.
-3. Run `/stempo check` and confirm **17.0.0**. Use `/stempo cadence` to open the dashboard or `/stempo onboarding` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
+3. Run `/stempo check` and confirm **18.0.0**. Use `/stempo cadence` to open the dashboard or `/stempo onboarding` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
 
-## Predator · Enemy advice and poisons
+## Foresight · Enemy advice and poisons
+
+**Reading the icon** · In the standard Minimal Auto layout, gold indicates damage, green an interrupt or a switch to interrupt, blue defense, purple burst, red danger and gray a wait or hold. The words distinguish a switch from an immediate Kick. Accessible colors, contrast and custom themes take precedence.
+
+**A typical pull** · On a Skullsplitter Spiritchaser, the first Lightning Bolt can get a Kick prompt. If two comparable kills show a consistent Healing Wave soon afterward, Auto can save Kick on the next pull. A danger mark, immediate defensive need, missing timing evidence or an unknown cast prevents this specific hold. Pay attention to the actual cast bar.
+
+**Timing and personal history** · Use `/stempo foresight` to inspect the last comparison, steps, projected Energy and recent timing errors. In balanced Auto, Foresight checks affordable alternatives under several timing assumptions. An early Eviscerate needs automatic finishers enabled. Uncertain evidence keeps the existing choice. Session calibration tracks up to 48 groups with 12 samples each. A minimum of five comparable kills and three later checks are required. The adjustment is capped at 15% and expires after 30 minutes without further samples. Changing equipment, spellbook or settings invalidates comparisons. `/stempo learn reset` also clears learned history.
+
+**Enemies and bosses** · The active [reference](docs/SinisterTempo/ATLAS-18.md) is larger than the older encounter directory. Visible plates are checked for engagement, range and breakable control. A slight cast-time correction keeps the current priority when two nearby enemies are closely matched. Predictions of adds, vulnerability or downtime require two consistent intervals in the current pull. A forecast can delay major cooldowns for about 1.5 seconds. Only a matching public aura can confirm an immunity. Unknown or missing nameplates can hide danger.
+
+**Hand controls** · Hover a bottle for a recommendation that considers stock, speed, immunity, control and previous encounters. You choose the coating. After clicking, wait for an observed change or renewal on that weapon. A repeated use of the same vial is blocked while confirmation is pending for up to 15 seconds. Check the weapon if the timer expires. WoW may require a replacement confirmation.
+
 
 - **Automatic recommendations.** Use `/stempo auto on` outside combat. Auto preserves the saved preference and starts off on a new character. Use Adaptive Combat in your usual Leveling or Long fights mode. An explicit encounter preset, Short fights or a hold takes priority. Your target, attacks and movement stay under your control.
 - **Enemy information.** Hover your selected enemy outside combat to see a short counter when available. Use `/stempo enemy` to separate possible mechanics from observed history. Use `/stempo why` for the current recommendation.
@@ -27,9 +38,9 @@ A PvE rotation advisor for Combat Rogues in WoW Forever. Keep one clear action c
 
 The poison controls hide. The main icon stays click-through. A Defias Pillager with a locked Fireball gets a warning. An interruptible heal from Whitemane can get a Kick prompt. Doan’s active Arcane Bubble pauses offensive prompts. An add warning alone cannot authorize Blade Flurry. Auto checks range, engagement and visible control before allowing it.
 
-The index contains 404 creatures. 162 have exact cast or aura references, covering 275 creature and cast combinations and 21 creature and aura combinations. Other profiles provide hints. Classic reference data may differ in Forever. Restricted or unknown information limits the advice. Previously observed retreats require matching English monster emotes and a readable identity.
+The index contains 1,162 creatures. 920 have exact cast or aura references, covering 1,462 creature and cast combinations and 21 creature and aura combinations. Other profiles provide hints. Classic reference data may differ in Forever. Restricted or unknown information limits the advice. Previously observed retreats require matching English monster emotes and a readable identity.
 
-[Try the four HUD examples](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-Predator.html) · [View a locked cast](pictures/locked-cast.png) · [View an interrupt](pictures/interrupt.png) · [View immunity](pictures/immunity.png)
+[Try the seven HUD examples](https://github.com/Fict513/SinisterTempo/releases/download/v18.0.0/SinisterTempo-18.0.0-Foresight.html) · [View a locked cast](pictures/locked-cast.png) · [View an interrupt](pictures/interrupt.png) · [View immunity](pictures/immunity.png)
 
 ## Simple settings
 
@@ -51,7 +62,7 @@ During setup or practice, hover over the HUD and its positioning handles for ins
 
 ![Interface help in the Overview panel](pictures/interface-help.png)
 
-[Download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-Help.html) and open it in a browser to explore 71 simulated screens. The preview is separate from the addon ZIP.
+[Download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v18.0.0/SinisterTempo-18.0.0-Help.html) and open it in a browser to explore 71 simulated screens. The preview is separate from the addon ZIP.
 
 ## Position, crowd control and utility
 
@@ -326,9 +337,16 @@ Apex recognizes Whitemane, Doan, Herod and Baron Geddon. Encounter hints depend 
 
 ## Offline test selection
 
-The repository includes 348 standalone Lua suites and six test helpers for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
+The repository includes 354 standalone Lua test scripts and six test helpers for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
 
 ```sh
+lua5.1 tests/atlas180.lua
+lua5.1 tests/venom180.lua
+lua5.1 tests/foresight180.lua
+lua5.1 tests/outlook180.lua
+lua5.1 tests/power180.lua
+lua5.1 tests/encounter180.lua
+lua5.1 tests/encounter180.lua 3977
 lua5.1 tests/coatings170.lua
 lua5.1 tests/predator170.lua
 lua5.1 tests/bestiary170.lua
@@ -367,13 +385,13 @@ lua5.1 tests/engine100.lua
 lua5.1 tests/switch.lua
 ```
 
-To reproduce the [matched combat replay](validation/comparison.txt), run the following from the 17.0.0 repository root, with a free sibling directory for the older reference. The test uses separate simulated clients. It does not launch WoW or change installed files.
+To reproduce the [matched combat replay](validation/comparison.txt), run the following from the 18.0.0 repository root, with a free sibling directory for the older reference. The test uses separate simulated clients. It does not launch WoW or change installed files.
 
 ```sh
-git clone --depth 1 --branch v16.4.0 https://github.com/Fict513/SinisterTempo.git ../SinisterTempo-16.4.0
-lua5.1 validation/compare170.lua ../SinisterTempo-16.4.0
+git clone --depth 1 --branch v17.0.0 https://github.com/Fict513/SinisterTempo.git ../SinisterTempo-17.0.0
+lua5.1 validation/compare180.lua ../SinisterTempo-17.0.0
 ```
 
-The [paired benchmark](validation/performance.txt) was run three times per version with the same client harness. Its median of run medians was 30.08 µs for both builds. The separate 17.0.0 package check measured 30.50 µs. The 25 µs target remains open.
+The [paired benchmark](validation/performance.txt) compared three runs per version. In the multiple-enemy preset, the median of run medians went from 30.08 to 24.17 µs per update. With Auto on against a single Defias Pillager, it went from 42.00 to 41.33 µs. The harness holds time fixed during repeated power notifications. Normal event spacing, active casts and additional enemies can change the cost. With Auto off, the packaged multiple-enemy benchmark measured 24.17 µs per update against a 25 µs target.
 
-**ZIP SHA-256** `5508350B9D1488AD6D2A440976ECC70816767B94F56E1FF414A47AFACD8F1E61`
+**ZIP SHA-256** `37C4536F6C6C9A0477DFB75DE6449774A6D18E14881E172056B4CF3FE15E74F0`

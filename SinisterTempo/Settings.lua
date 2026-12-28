@@ -464,7 +464,11 @@ local function slash(input)
     elseif cmd=="shadow" and arg=="" then return ns.ShadowReport()
     elseif cmd=="sim" then
         return ns.ScenarioCommand(arg)
+    elseif cmd=="foresight" and arg=="" then
+        ns.ForesightReport()
+        return ns.OutlookReport()
     elseif cmd=="enemy" and arg=="" then
+        ns.ForesightReport(true)
         return ns.EnemyReport()
     elseif cmd=="optimizer" and arg=="" then
         return ns.OptimizerReport()

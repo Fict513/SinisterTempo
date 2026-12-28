@@ -253,7 +253,7 @@ end
 
 -- Boss hints are keyed on public creature IDs and explicit spell evidence.
 -- No timer is armed from a guessed spawn or an elapsed boss phase.
-local bosses=ns.enemyProfiles
+local bosses=ns.roster
 function ns.ApexBoss(p)
     -- Compatibility for the historical encounter directory. Live target
     -- identification never infers identity from this key or its zone.
@@ -271,6 +271,7 @@ function ns.BossCast(s,id,name,ends)
     local row=id and b.spells and b.spells[id]
     if row then
         s.enemySpell,s.enemySource,s.enemyPhase=row,"cast",row.phase
+        s.mechanicEnd=ends/1000
         if row.phase then s.mechanic=row.warning else s.bossObserved=row.warning end
         s.castPriority=row.priority
         if row.priority=="heal" then s.bossHeal=true end

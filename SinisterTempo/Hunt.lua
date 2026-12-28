@@ -60,6 +60,10 @@ end
 -- This only describes an option. Never change a selection, consume a vial
 -- or infer susceptibility from the creature type or its name.
 local function poison(x,slot)
+    if ns.VenomAdvice then
+        local tip=ns.VenomAdvice(x,slot)
+        if tip then return tip end
+    end
     if x.notes and x.notes.poison then return "Poison immunity marked · keep your current coating" end
     if slot==16 then return "Instant · immediate damage" end
     if x.runner then return "Crippling · repeated escapes on earlier pulls" end

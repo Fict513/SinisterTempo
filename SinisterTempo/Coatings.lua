@@ -2,6 +2,15 @@
 -- movable and hideable in combat, so neither button anchors to it or its children.
 local _,ns=...
 local L=ns.L
+L.coatingChoiceInvalid="Right-click to choose a valid poison"
+L.coatingRetry="No change verified. Check this weapon before retrying."
+L.coatingWait="Waiting for a weapon update · up to %ds"
+L.coatingSelect="Right-click to choose a poison"
+L.coatingApply="Left-click once to apply to this hand"
+L.coatingExpired="Timer expired. Check this weapon before applying."
+L.coatingChanged="Weapon or vial changed. Check the new details and click again."
+L.coatingBusy="Finish your current action and clear the cursor first."
+L.coatingModifier="Release modifier keys before applying."
 local ranks=ns.coatingRanks
 local keys={[16]="coatingMain",[17]="coatingOff"}
 local defaults={[16]="instant",[17]="crippling"}
@@ -23,10 +32,18 @@ end
 
 -- Some legacy cursor queries return nil for idle. Keep a successful nil
 -- distinct from a failed call or an inaccessible return value.
-local function occupied(fn)
+local function occupied(fn,...)
     if not fn then return false end
-    local value,ok=public(fn)
+    local value,ok=public(fn,...)
     return not ok or value
+end
+local function clickBlock()
+    if occupied(IsModifierKeyDown) then return L.coatingModifier end
+    if occupied(SpellIsTargeting) or occupied(SpellCanTargetItem) or occupied(SpellCanTargetItemID)
+        or occupied(CursorHasItem) or occupied(GetCursorInfo)
+        or occupied(UnitCastingInfo,"player") or occupied(UnitChannelInfo,"player") then
+        return L.coatingBusy
+    end
 end
 
 local function eligibility()
@@ -62,21 +79,50 @@ local function stock(kind,level)
     return nil,0,unusable and "No usable rank" or "Out of stock"
 end
 
-local function snapshot(slot,level)
-    local kind=ns.db[keys[slot]]
-    if not ranks[kind] then kind=defaults[slot] end
-    local rank,count,err=stock(kind,level)
+local function weapon(slot)
     local actual=ns.EquippedCoating(slot)
     -- Two identical weapons can trade places without changing their item
     -- IDs. When available, use the item instance only for this UI session.
-    local instance
+    local instance,err
     if actual and ItemLocation and ItemLocation.CreateFromEquipmentSlot and C_Item.GetItemGUID then
         local location=public(ItemLocation.CreateFromEquipmentSlot,ItemLocation,slot)
-        if location then instance=public(C_Item.GetItemGUID,location) end
+        if type(location)=="table" and canaccesstable and canaccesstable(location) then
+            instance=public(C_Item.GetItemGUID,location)
+        end
         if type(instance)~="string" or instance=="" then err="Check weapon identity" instance=nil end
     end
     if not actual then err="Check weapon and coating"
     elseif actual.kind=="unknown" or actual.kind=="wound" then err="Existing coating protected" end
+    return actual,instance,err
+end
+
+-- Read on demand for a hovered bottle or the enemy report. Neither this
+-- result nor the advisory ranking below it can arm a secure button.
+function ns.AvailableCoatings()
+    if public(InCombatLockdown)~=false then return end
+    local level=eligibility()
+    if not level then return end
+    local hands,bag={},{}
+    for slot=16,17 do
+        local actual,_,blocked=weapon(slot)
+        if not blocked and not (buttons and buttons[slot].info and buttons[slot].info.expired) then
+            hands[slot]=actual
+        end
+    end
+    for _,kind in ipairs(order) do
+        local rank,count=stock(kind,level)
+        if rank then bag[kind]=count end
+    end
+    return hands,bag
+end
+
+local function snapshot(slot,level)
+    local choice=ns.db[keys[slot]]
+    local kind=ranks[choice] and choice or defaults[slot]
+    local rank,count,err=stock(kind,level)
+    local actual,instance,blocked=weapon(slot)
+    if choice~=nil and choice~=kind then err=L.coatingChoiceInvalid end
+    err=blocked or err
     return {actual=actual,instance=instance,kind=kind,rank=rank,count=count,blocked=err,
         item=rank and ranks[kind][rank][1],expires=actual and actual.ms and GetTime()+actual.ms/1000}
 end
@@ -106,7 +152,7 @@ local function tooltip(b)
         if actual.rank then line=line.." "..actual.rank end
         t:AddLine(line,1,1,1)
         local seconds=remaining(info)
-        if seconds then
+        if seconds and seconds>0 then
             t:AddLine(("%d min %02d sec left"):format(math.floor(seconds/60),seconds%60),unpack(seconds<=300 and hot or dim))
             if actual.charges then
                 t:AddLine(actual.charges.." charges",unpack(actual.charges<=10 and hot or dim))
@@ -114,13 +160,17 @@ local function tooltip(b)
         end
     end
     if b.confirmed then t:AddLine("Verified on "..hand(b.slot):lower(),unpack(green))
-    elseif b.awaiting then t:AddLine("Waiting for a weapon update",unpack(gold)) end
-    if info.blocked then t:AddLine(info.blocked,unpack(hot))
-    else
-        t:AddLine("Left-click to apply to this hand",unpack(green))
-        if actual.kind~="none" then t:AddLine("Confirm any replacement in game",unpack(gold)) end
+    elseif b.awaiting then
+        t:AddLine(L.coatingWait:format(math.max(0,math.ceil(b.awaiting.untilTime-GetTime()))),unpack(gold))
+    elseif b.unverified then t:AddLine(L.coatingRetry,unpack(hot)) end
+    local block=info.blocked or not b.awaiting and clickBlock()
+    if block then t:AddLine(block,unpack(hot))
+    elseif not b.awaiting then
+        if b.changed and b.changed>GetTime() then t:AddLine(L.coatingChanged,unpack(gold)) end
+        t:AddLine(L.coatingApply,unpack(green))
     end
-    t:AddLine("Right-click to choose a poison",unpack(dim))
+    if actual and actual.kind~="none" and not info.blocked then t:AddLine("Confirm any replacement in game",unpack(gold)) end
+    t:AddLine(L.coatingSelect,unpack(dim))
     local tip=public(ns.PoisonSuggestion,b.slot)
     if type(tip)=="string" and tip~="" then t:AddLine(tip,.8,.72,1,true) end
     t:Show()
@@ -233,24 +283,34 @@ end
 
 -- This observation can only affect feedback. It never queues an item use.
 -- A matching enchant already present before a click is not proof of refresh.
+-- Ignore small fluctuations in the millisecond timer for the same rank.
+local function renewed(actual,before)
+    return actual.ms and before.ms and actual.ms>before.ms+1000
+        or actual.charges and before.charges and actual.charges>before.charges
+end
+local function sameWeapon(i,j)
+    return i and j and i.actual and j.actual and i.instance==j.instance
+        and i.actual.weaponID==j.actual.weaponID and i.actual.enchantID==j.actual.enchantID
+end
 local function verify(b,actual)
     local a=b.awaiting
     if not a then return end
-    if a.untilTime<GetTime() or not actual or actual.weaponID~=a.weaponID
-        or b.info.instance~=a.instance or b.info.kind~=a.kind or actual.kind=="unknown" then
+    if not actual or actual.weaponID~=a.weaponID or b.info.instance~=a.instance
+        or b.info.kind~=a.kind or actual.kind=="unknown"
+        or actual.enchantID and actual.enchantID~=a.expected and actual.enchantID~=a.before then
         b.awaiting=nil
         return
     end
-    if actual.enchantID==a.expected and (actual.enchantID~=a.before or actual.ms>a.ms
-        or (actual.charges and a.charges and actual.charges>a.charges)) then
+    if GetTime()>=a.untilTime then
+        b.awaiting,b.unverified=nil,true
+    elseif actual.enchantID==a.expected and (actual.enchantID~=a.before or renewed(actual,a)) then
         b.awaiting,b.confirmed=nil,GetTime()+3
     end
 end
 local function redraw(b)
     local i=b.info
     local now=GetTime()
-    if b.awaiting and now>b.awaiting.untilTime then b.awaiting=nil end
-    if b.confirmed and now>b.confirmed then b.confirmed=nil end
+    if b.confirmed and now>=b.confirmed then b.confirmed=nil end
     local seconds=remaining(i)
     local a=i.actual
     local warn=seconds and seconds<=300 or a and a.charges and a.charges<=10
@@ -258,7 +318,7 @@ local function redraw(b)
     local text
     if b.confirmed then text="OK"
     elseif b.awaiting then text="..."
-    elseif not a or a.kind=="unknown" then text="?"
+    elseif not a or a.kind=="unknown" or i.expired then text="?"
     elseif seconds then text=seconds>=60 and math.ceil(seconds/60).."m" or seconds.."s"
     else text="!" end
     b.timer:SetText(text)
@@ -270,9 +330,20 @@ end
 
 local function tick(b,elapsed)
     b.elapsed=b.elapsed+elapsed
-    if b.elapsed<1 or InCombatLockdown() then return end
+    if b.elapsed<1 or public(InCombatLockdown)~=false then return end
     b.elapsed=0
-    if remaining(b.info)==0 then ns.RefreshCoatings() else redraw(b) end
+    -- An enchant or bag event may arrive before the server's weapon update,
+    -- or never arrive. Poll only during the bounded observation or on expiry.
+    local info=b.info
+    local seconds=remaining(info)
+    local check=seconds and (seconds<=300 and not info.warned or seconds==0 and not info.expired)
+    if check then info.warned=true end
+    if b.awaiting or seconds==0 and not info.expired then
+        ns.RefreshCoatings()
+    else
+        redraw(b)
+    end
+    if check and ns.db.poisonReminder then ns.CheckPoisons() end
 end
 
 local function disarm(b)
@@ -286,17 +357,24 @@ end
 -- The template retains Blizzard's own OnClick. PreClick only arms the exact
 -- left-button attributes for this release. Never pass a bare numeric item
 -- string (the secure item parser would interpret it as an equipment slot).
-local function before(b,key)
-    if key~="LeftButton" or public(InCombatLockdown)~=false then return end
+local function before(b,key,down)
+    if public(InCombatLockdown)~=false then return end
     disarm(b)
+    if key~="LeftButton" or down then return end
     close()
     local level=eligibility()
-    if not level or occupied(SpellIsTargeting) or occupied(CursorHasItem) then return end
+    if not level or clickBlock() then return end
     local prev=b.info
     local nextInfo=snapshot(b.slot,level)
-    if not prev or prev.blocked or nextInfo.blocked or prev.item~=nextInfo.item
-        or prev.instance~=nextInfo.instance or prev.actual.weaponID~=nextInfo.actual.weaponID
-        or prev.actual.enchantID~=nextInfo.actual.enchantID then
+    if not sameWeapon(prev,nextInfo) or prev.blocked or nextInfo.blocked or prev.item~=nextInfo.item
+        or renewed(nextInfo.actual,prev.actual) or remaining(prev)==0 then
+        b.changed=GetTime()+4
+        ns.RefreshCoatings()
+        return
+    end
+    -- A repeated click while the same vial is being verified must not
+    -- start a second use. An explicit change of hand or item is independent.
+    if b.awaiting and b.awaiting.expected==ranks[nextInfo.kind][nextInfo.rank][3] then
         ns.RefreshCoatings()
         return
     end
@@ -305,14 +383,15 @@ local function before(b,key)
     b:SetAttribute("target-slot1",b.slot)
     b:SetAttribute("type1","item")
 end
-local function after(b,key)
+local function after(b,key,down)
     if public(InCombatLockdown)~=false then return end
-    if key=="RightButton" then return showMenu(b) end
     local i=b.armed
-    if not i then return end
     disarm(b)
+    if down then return end
+    if key=="RightButton" then return showMenu(b) end
+    if key~="LeftButton" or not i then return end
     local a=i.actual
-    b.confirmed=nil
+    b.confirmed,b.unverified,b.changed=nil,nil,nil
     b.awaiting={weaponID=a.weaponID,instance=i.instance,kind=i.kind,before=a.enchantID,ms=a.ms,charges=a.charges,
         expected=ranks[i.kind][i.rank][3],untilTime=GetTime()+15}
     ns.RefreshCoatings()
@@ -330,7 +409,10 @@ local function createButton(slot)
     b:SetScript("PostClick",after)
     b:SetScript("OnEnter",tooltip)
     b:SetScript("OnLeave",leave)
-    b:SetScript("OnHide",leave)
+    b:SetScript("OnHide",function(self)
+        self.awaiting,self.confirmed,self.unverified,self.changed=nil,nil,nil,nil
+        leave(self)
+    end)
     b:SetScript("OnUpdate",tick)
     b.edge=solid(b,"BACKGROUND",1,1,1)
     b.icon=b:CreateTexture(nil,"ARTWORK")
@@ -356,11 +438,19 @@ end
 
 local function paint(b,level,x,y)
     local info=snapshot(b.slot,level)
-    if b.confirmed and (not info.actual or b.info.kind~=info.kind or b.info.instance~=info.instance
-        or b.info.actual.weaponID~=info.actual.weaponID or b.info.actual.enchantID~=info.actual.enchantID) then
-        b.confirmed=nil
+    local old=b.info
+    local same=sameWeapon(old,info) and not renewed(info.actual,old.actual)
+    if not same or old.kind~=info.kind then
+        b.confirmed,b.unverified=nil,nil
     end
-    b.info=info
+    if same and info.expires then
+        -- A bag event can return the same stale timer. Do not restart a
+        -- countdown on that evidence, or poll forever after it hits zero.
+        if old.actual.ms==info.actual.ms then info.expires=old.expires end
+        if remaining(info)==0 then info.expired,info.blocked=true,L.coatingExpired end
+        info.warned=old.warned
+    end
+    b.info,b.elapsed=info,0
     verify(b,info.actual)
     local factor=ns.db.scale/100
     local side=math.max(24,math.floor(math.min(35,math.max(28,ns.db.size*.47))*factor+.5))
@@ -400,7 +490,7 @@ function ns.RefreshCoatings()
                 local b=buttons[slot]
                 disarm(b)
                 if b.driver then UnregisterStateDriver(b,"visibility") b.driver=nil end
-                b.awaiting,b.confirmed=nil,nil
+                b.awaiting,b.confirmed,b.unverified=nil,nil,nil
                 b:Hide()
             end
         end

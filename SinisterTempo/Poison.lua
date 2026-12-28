@@ -66,7 +66,7 @@ function ns.EquippedCoating(slot)
         if not inspectable(row) or not readable(row.hasEnchant) or type(row.hasEnchant)~="boolean" then return end
         if row.hasEnchant then
             local kind = row.enchantType
-            if not readable(kind) then return end
+            if not readable(kind) or type(kind)~="number" then return end
             if kind==kinds.Temporary or kind==kinds.Imbue then
                 local enchant = row.enchantID
                 if not readable(enchant) or type(enchant)~="number" or not (enchant%1==0) then return end
@@ -97,7 +97,8 @@ function ns.EquippedCoating(slot)
     return result
 end
 
--- One warning per hand and condition. A confirmed refresh rearms that hand.
+-- One warning per equipped weapon, hand and condition. A confirmed refresh
+-- rearms that hand, as does equipping a different weapon with the same issue.
 -- Missing data or an unequipped hand must not rearm duplicate notifications.
 local previous = {}
 function ns.CheckPoisons(manual)
@@ -125,7 +126,8 @@ function ns.CheckPoisons(manual)
         if not info then return end
         local status,ms=info.status,info.ms
         local warning = status==L.poisonMissing or status==L.poisonSoon
-        if manual or (warning and previous[slot]~=status) then
+        local last=previous[slot]
+        if manual or (warning and (not last or last.weaponID~=info.weaponID or last.status~=status)) then
             local suffix=""
             if manual and ms and ms<86400000 then
                 local seconds=math.ceil(ms/1000)
@@ -133,7 +135,9 @@ function ns.CheckPoisons(manual)
             end
             lines[#lines+1] = hand.." - "..status..suffix
         end
-        if warning or status==L.poisonActive then previous[slot] = status end
+        if warning or status==L.poisonActive then
+            previous[slot]={weaponID=info.weaponID,status=status}
+        end
     end
     check(16, L.poisonMain)
     check(17, L.poisonOff)

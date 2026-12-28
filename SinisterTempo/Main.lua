@@ -6,7 +6,7 @@ local lastValid, lastReason, lastKey, lastDetail = false, "HIDDEN", nil, nil
 local knownCP, knownEnergy, knownSlice
 -- Retain only the current filtered decision, never a history of snapshots.
 local displayed, pauseReason
-local timer, scheduled, timerKind, energyOnly
+local timer, scheduled, timerKind, energyOnly, powerBurst
 local generation=0
 local freshChoice=true
 local sounded=false
@@ -141,6 +141,7 @@ local function schedule(s, key, reason, detail)
 end
 
 local function hide(reason, why)
+    ns.RememberScene(nil)
     ns.ApexHide()
     ns.ResetCue()
     ns.InvalidateScore()
@@ -300,6 +301,8 @@ end
 
 local function update()
     local checking=energyOnly
+    local powerUpdate=powerBurst and not refreshBook and not freshChoice and displayed
+    powerBurst=nil
     local transferred=switchWake
     switchWake=nil
     queued,energyOnly=false,nil
@@ -347,7 +350,7 @@ local function update()
     if not cfg.enabled then return hide("DISABLED") end
     local previousSwitch=lastReason=="SWITCH" and displayed and displayed.switchUnit
     local previousKick=transferred or (not freshChoice and lastKey=="kick" and displayed)
-    local s=ns.Snapshot(previousSwitch,previousKick)
+    local s=ns.Snapshot(previousSwitch,previousKick,powerUpdate)
     ns.ObservePoints(s,GetTime())
     -- Sometimes the debit reaches the HUD one frame before cast success.
     -- Only pair an exact public price change with a recent matching Kick.
@@ -462,6 +465,8 @@ local function update()
         key,reason,detail=ns.EvaluateRoutes(s,key,reason,detail,decidedAt)
     end
     if s.autoScene and ns.HuntChoice then key,reason,detail=ns.HuntChoice(s,key,reason,detail,decidedAt) end
+    if s.autoScene and ns.OutlookChoice then key,reason,detail=ns.OutlookChoice(s,key,reason,detail,decidedAt) end
+    if s.autoScene then key,reason,detail=ns.ForesightChoice(s,key,reason,detail) end
     if s.switchOnly and s.confirmEnergy then
         hide("HIDDEN","Waiting for Energy to update after Kick.")
         return schedule(s,nil,"CONFIRM")
@@ -502,6 +507,9 @@ local function update()
         return
     end
     if not ns.book.icons[key] then return hide("UNKNOWN","Waiting for spell icon data.") end
+    if s.quoteBuilder and key~=s.quoteBuilder and s.cost and s.cost[key] then
+        ns.RecheckQuote(s,key)
+    end
     if verifySpend and key~="kick" and reason~="CONTROL" and reason~="GUIDE" and reason~="RANGE" then
         -- Usability can lag the power event too. A conflicting public
         -- minimum can veto a bright icon, never promote a dim one.
@@ -536,9 +544,20 @@ local function update()
     if cfg.utility and (reason~="WAIT" or key=="strike" or key=="backstab") then
         s.utility=ns.UtilityAdvice(s,reason)
     end
+    if s.autoScene and ns.OutlookObserve then ns.OutlookObserve(s,key,reason,decidedAt) end
     ns.ReadDecision(s,key,reason,detail,decidedAt)
     schedule(s, key, reason, detail)
     s.memoPlan,s.planThreshold=nil,nil
+    if powerUpdate and reason=="BUILD" and lastReason==reason and lastKey==key
+        and not s.stealth and not s.utility and not s.rearBlocked and not powerUpdate.rearBlocked
+        and s.short==powerUpdate.short and s.autoScene==powerUpdate.autoScene then
+        if s.autoScene=="autoSingle" and s.enemyID==powerUpdate.enemyID
+            and not (s.model or s.fleeRisk or s.enemySpell or s.focusRisk or s.pressureHold or s.kickReserved
+                or s.castActive or s.askKick or s.threatWarning or s.danger and s.danger>0) then
+            s.sameBuilder=true
+        elseif not s.environment and not s.enemyID and not s.autoScene
+            and s.config==powerUpdate.config and s.config.preset~="normal" then s.sameBuilder=true end
+    end
     lastKey, lastReason, lastDetail = key, reason, detail
     displayed = s
     if reason=="INTERRUPT" and s.healing and not sounded then
@@ -559,6 +578,7 @@ local function update()
     ns.ObserveCue(s,reason,key,decidedAt)
     ns.RecapObserve(s, reason, key, detail)
     ns.Render(s, key, reason, threshold)
+    ns.RememberScene(s)
 end
 
 local function measuredUpdate()
@@ -568,6 +588,7 @@ local function measuredUpdate()
 end
 
 queue = function(checking)
+    powerBurst=nil
     if not started or outside then return end
     if queued then
         -- A real game event takes precedence over a simultaneous wake.
@@ -858,6 +879,10 @@ function ns.Why()
     local why = pauseReason or ns.DecisionText(lastKey, lastReason, lastDetail)
     local s=displayed
     if s then
+        if lastReason=="DEFEND" and s.pressureHold and (s.attackers or 0)>1 then
+            if lastKey=="sprint" then why="Very low health with multiple attackers. Sprint if the escape path is clear."
+            elseif lastKey=="evasion" then why="Several enemies are targeting you in melee. Evasion can reduce incoming damage." end
+        end
         if s.rearBlocked then why=why.." "..L.flankWhy:format(math.max(0,s.rearBlocked-GetTime())) end
         if s.utility then why=why.." "..L[s.utility.."Why"] end
         if s.pace and not s.short and (lastReason=="REFRESH" or lastReason=="BUILD" or lastReason=="POOL") then
@@ -875,6 +900,8 @@ function ns.Why()
         if s.packReserve then why=why.." The next pull has repeatedly taken longer." end
         if s.mechanic and not s.enemySpell then why=why.." "..s.mechanic end
         if ns.HuntWhy then why=why..ns.HuntWhy(s,lastKey,lastReason) end
+        if s.autoScene then why=why..ns.ForesightWhy(s) end
+        if s.autoScene and ns.OutlookWhy then why=why..ns.OutlookWhy(s,lastKey,lastReason) end
         if s.crescendoReason then why=why.." "..s.crescendoReason
         elseif s.playbookReason then why=why.." "..s.playbookReason end
         if s.prepull then why=why.." "..L.tacticsOpen end
@@ -1168,6 +1195,11 @@ local coatingEvents={
     WEAPON_ENCHANT_CHANGED=true,WEAPON_SLOT_CHANGED=true,BAG_UPDATE_DELAYED=true,
 }
 events:SetScript("OnEvent", function(self, event, arg, second, third, fourth, _5,_6,_7,_8,_9,_10,_11,guid)
+    if event~="UNIT_POWER_UPDATE" then
+        powerBurst=nil
+        if event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_LEAVING_WORLD"
+            or event=="PLAYER_DEAD" or event=="ADDON_RESTRICTION_STATE_CHANGED" then ns.RememberScene(nil) end
+    end
     if started and coatingEvents[event] and ns.RefreshCoatings then ns.RefreshCoatings() end
     if event=="BAG_UPDATE_DELAYED" then return end
     if event=="CHAT_MSG_MONSTER_EMOTE" then
@@ -1210,7 +1242,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth, _5
     end
     if event=="UNIT_POWER_UPDATE" then
         if queued then energyOnly=nil
-        elseif started and (refreshBook or ns.db.enabled or ns.db.unlocked) then queue() end
+        elseif started and (refreshBook or ns.db.enabled or ns.db.unlocked) then queue() powerBurst=true end
         return
     end
     if event=="PLAYER_XP_UPDATE" then
@@ -1280,7 +1312,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth, _5
     if event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" or (castEvents[event] and not ns.IsTargetUnit(arg) and not ns.IsPlayerUnit(arg)) then
         if not ns.PlateEvent(event,arg) or not ns.db.enabled then return end
         if not ns.RotationConfig().kickHeals then
-            if not castEvents[event] and displayed and (displayed.crowdCheck or displayed.watchCleave) then queue() end
+            if displayed and (displayed.autoScene or (not castEvents[event] and (displayed.crowdCheck or displayed.watchCleave))) then queue() end
             return
         end
         if event=="NAME_PLATE_UNIT_REMOVED" and displayed and displayed.switchUnit==arg then
@@ -1456,7 +1488,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth, _5
         if lastValid==ns.ValidTarget() then
             if not lastValid or not displayed or displayed.stealth then return end
             if ns.IsTargetUnit(arg) then
-                if ns.db.utility and displayed.known.kidney or displayed.poolCost or displayed.huntRoute then return queue() end
+                if displayed.autoScene or ns.db.utility and displayed.known.kidney or displayed.poolCost or displayed.huntRoute then return queue() end
                 local context,read,pace,expiry,seconds,typical,environment,chain,hold,health,personal=ns.LevelContext(ns.RotationConfig())
                 if context==displayed.context and read==displayed.targetHealthRead and pace==displayed.pace
                     and (not expiry)==(not displayed.planExpiry)
@@ -1470,6 +1502,7 @@ events:SetScript("OnEvent", function(self, event, arg, second, third, fourth, _5
                     return
                 end
             elseif ns.IsPlayerUnit(arg) then
+                if displayed.autoScene and ns.db.survival then return queue() end
                 local danger,pressure,life=ns.Danger(ns.db,displayed.lifetime)
                 if danger==displayed.danger and pressure==displayed.pressure and life==displayed.playerLife then return end
             else return end

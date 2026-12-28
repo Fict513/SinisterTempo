@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Sinister Tempo
 ## IconTexture: Interface\AddOns\SinisterTempo\Media\Badge.tga
-## Notes: Predator. Enemy-aware recommendations and player-controlled poisons. PvE Rogue rotation advisor for WoW Forever. Use /stempo panel.
-## Version: 17.0.0
+## Notes: Foresight. Predictive Rogue advice and player-controlled poisons. PvE Rogue rotation advisor for WoW Forever. Use /stempo panel.
+## Version: 18.0.0
 ## SavedVariablesPerCharacter: SinisterTempoDB
 
 Locale.lua
@@ -33,6 +33,7 @@ KeyHints.lua
 Training.lua
 Poison.lua
 Coatings.lua
+Venom.lua
 Tooltips.lua
 Display.lua
 Practice.lua
@@ -44,6 +45,7 @@ Minimap.lua
 Widgets.lua
 Scorecard.lua
 Roster.lua
+Atlas.lua
 Predator.lua
 Bestiary.lua
 Apex.lua
@@ -84,4 +86,6 @@ Panel.lua
 Quick.lua
 Reports.lua
 Hunt.lua
+Outlook.lua
+Foresight.lua
 Main.lua

@@ -661,9 +661,26 @@ local function showDetail(text)
     lastDetail,lastFormat=text,fmt
 end
 
-local function paint(texture, reason, heading, caption, extra, healing)
+-- Default Auto palette. Every cue still has literal action text.
+local palette={
+    gold=gold, green={.29,1,.63}, blue={.42,.76,1}, purple={.82,.61,1},
+    red={1,.34,.29}, grey={.76,.80,.85},
+}
+local muted={SAVE=true,CONFIRM=true,CONTROL=true,GUIDE=true,RANGE=true,WAIT=true,POOL=true,PREPARE=true,SWITCH=true}
+function ns.ForesightTint(s,reason)
+    if not s.autoScene or ns.db.layoutMode~="minimal" or ns.db.contrast or themes[ns.db.vTheme] then return end
+    if reason=="INTERRUPT" or reason=="SWITCH" then return palette.green end
+    if reason=="DEFEND" then return palette.blue end
+    if reason=="CONTROL" or reason=="CONFIRM" then return palette.grey end
+    if s.askKick or s.focusRisk or (s.castLocked and s.enemySpell) or s.enemyPhase=="danger"
+        or (s.danger or 0)>=3 then return palette.red end
+    if muted[reason] then return palette.grey end
+    return (reason=="BURST" or reason=="HASTE") and palette.purple or palette.gold
+end
+local lastDesaturated
+local function paint(texture, reason, heading, caption, extra, healing, shade)
     if not texture and reason ~= 'TEST' then ns.Hide() return end
-    local color = tint(healing and (reason=="PREPARE" and "SAVING" or "HEAL") or reason)
+    local color = shade or tint(healing and (reason=="PREPARE" and "SAVING" or "HEAL") or reason)
     if not texture then
         icon:SetColorTexture(0.08, 0.09, 0.10, 0.96)
         lastID = nil
@@ -672,12 +689,16 @@ local function paint(texture, reason, heading, caption, extra, healing)
         lastID = texture
     end
     if lastColor ~= color then
-        if reason=="SPEND" or reason=="INTERRUPT" or reason=="PREPARE" then halo:SetVertexColor(unpack(color)) end
+        halo:SetVertexColor(unpack(color))
         rim:SetVertexColor(unpack(color))
         flat:SetVertexColor(unpack(color))
         title:SetTextColor(unpack(color))
-        icon:SetDesaturated(reason=="SAVE" or reason=="CONFIRM" or reason=="CONTROL" or reason == "GUIDE" or reason == "RANGE" or reason == "WAIT" or reason == "POOL" or reason == "PREPARE" or reason=="SWITCH")
         lastColor = color
+    end
+    local dim=muted[reason] or false
+    if dim~=lastDesaturated then
+        icon:SetDesaturated(dim)
+        lastDesaturated=dim
     end
     if refit or lastTitle ~= heading then
         title:SetText(heading)
@@ -928,6 +949,14 @@ end
 function ns.Render(s, key, reason, threshold)
     local book = ns.book
     if not key or not book.icons[key] then ns.Hide() return end
+    -- A repeated plain builder changes only the native resource widgets.
+    -- Leave time-based effects running. All dynamic text takes the full path.
+    if s.sameBuilder and not refit and not deadline and not castUntil and lastID==book.icons[key]
+        and (not s.autoScene or lastColor==ns.ForesightTint(s,reason))
+        and not lastDetail and frame:IsShown() and ns.db.layoutMode=="minimal" and not ns.db.timers
+        and not ns.db.warning and not ns.db.marker and not ns.db.keyhints and not ns.db.utility then
+        return showEffects(s,reason,lastID)
+    end
     local heading = L[reason] .. " · " .. (L[s.autoScene] or ns.ModeLabel(s.short))
     if s.enemyID and not s.autoScene and ns.db.layoutMode=="minimal" and ns.db.preset=="normal"
         and ns.db.fight=="level" and not InCombatLockdown() then
@@ -1003,6 +1032,10 @@ function ns.Render(s, key, reason, threshold)
         local alert=ns.HuntCue(s,reason)
         if alert then extra,deadline=alert,nil end
     end
+    if s.autoScene then
+        local cue=ns.ForesightCue(s,reason)
+        if cue then extra,deadline=cue,nil end
+    end
     if s.rearBlocked and not extra and (reason=="BUILD" or reason=="OPENER") then extra=L.flankHint end
     startClock(reason,s.healing,key=="kick" and s.castEnd,extra~=nil)
     showEffects(s,reason,book.icons[key])
@@ -1018,7 +1051,7 @@ function ns.Render(s, key, reason, threshold)
             or reason=="BUILD" and "[B] " or reason=="SWITCH" and "[>] "
         if mark then heading=mark..(heading or "") end
     end
-    paint(book.icons[key], reason, heading, caption, extra,heal and reason~="SWITCH")
+    paint(book.icons[key], reason, heading, caption, extra,heal and reason~="SWITCH",ns.ForesightTint(s,reason))
     showUtility(s.utility)
     if s.targetControl or s.damageImmune then ns.HideInstinct() else ns.ShowInstinct(frame,s) end
 end

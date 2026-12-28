@@ -30,7 +30,7 @@ local w=create("ROGUE",saved)
 w.login()
 local n=w.ns
 local db=n.db
-assert(w.version=="17.0.0" and n.ReportModeLabel("Pack")=="Multiple enemies")
+assert(w.version=="18.0.0" and n.ReportModeLabel("Pack")=="Multiple enemies")
 assert(w.env.BINDING_NAME_SINISTERTEMPO_PACK=="Multiple enemies preset")
 w.click(n.minimap)
 local p=n.panel

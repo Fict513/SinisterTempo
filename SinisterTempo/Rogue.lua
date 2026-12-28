@@ -350,6 +350,10 @@ local function energyCost(id)
 end
 
 -- Share a single filtered price between the decision, Wait hint and HUD.
+function ns.RecheckQuote(s,key)
+    s.cost[key]=energyCost(s.known[key])
+    s.pricesAt=nil
+end
 local function minimum(s,key)
     if key=="kick" and s.kickCost then return s.kickCost end
     if s.cost and (s.cost[key] or key=="slice" or (key=="evis" and s.checkedEvis)
@@ -441,13 +445,16 @@ local function levelBand(cfg,fraction)
     if class=="elite" or class=="rareelite" or class=="worldboss" then return "long" end
 end
 
-local function creatureKey(environment)
-    local id=ns.PublicCreatureID("target")
+local function creatureKey(environment,snapshot)
+    -- A denied identity is final for this snapshot. Do not try a second
+    -- GUID read when constructing the learning key or choosing an opener.
+    local id
+    if snapshot and ns.book.pve then id=snapshot.enemyID else id=ns.PublicCreatureID("target") end
     local level=id and getNumber(UnitLevel,"player")
     if level and level>=1 and level<=100 then return id.."/"..level.."/"..environment end
 end
 
-function ns.LevelContext(cfg)
+function ns.LevelContext(cfg,snapshot)
     local auto=cfg.adaptive and cfg.fight~="short"
     if cfg.preset~="normal" or (not auto and cfg.fight~="level") or get(UnitIsPlayer,"target")~=false then
         ns.ResetEncounter(false)
@@ -471,7 +478,7 @@ function ns.LevelContext(cfg)
             if now>=expiry then seconds,expiry=nil,nil end
         end
         environment=ns.Environment(ns.book.instance,get(UnitClassification,"target"),get(UnitIsBossMob,"target")==true)
-        local key=creatureKey(environment)
+        local key=creatureKey(environment,snapshot)
         local untilTime
         typical,untilTime=ns.BeginPull(key,now,fraction,seconds)
         if untilTime and not seconds then expiry=untilTime end
@@ -549,19 +556,28 @@ local function checkDefense(s,book)
         end
     end
     s.danger,s.pressure,s.playerLife=ns.Danger(cfg,s.lifetime)
+    local extra=s.autoScene and s.attackers and s.attackers>0
+    if extra and s.danger and s.fightCount and s.fightCount>1 then
+        local fraction=healthFraction("player")
+        if fraction and s.attackers>=2 and fraction<=.55 and book.icons.evasion and s.danger<.5 then s.danger=.5 end
+        if fraction and s.attackers>=2 and fraction<=.22 and s.danger<3 then s.danger=3 end
+    end
+    if s.autoScene and (s.danger or 0)>0 and (extra or s.pressure) then
+        if s.danger>=2 or s.pressure or s.attackers>=2 then s.pressureHold,s.holdBurst=true,true end
+    end
     if s.danger==0 then usedDefense=nil end
     s.crowdCheck=s.danger==0.5 or nil
-    if s.crowdCheck and not ns.ExtraAttacker() then return end
+    if s.crowdCheck and not (extra and s.attackers>=2) and not ns.ExtraAttacker() then return end
     -- Only one defensive suggestion per low-health episode after the
     -- player acts. Do not immediately spend a second cooldown.
     if not s.danger or s.danger==0 or usedDefense or s.controlled
         or get(UnitIsPlayer,"target")~=false or get(UnitAffectingCombat,"target")~=true
-        or get(UnitIsUnit,"targettarget","player")~=true then return end
+        or (not extra and get(UnitIsUnit,"targettarget","player")~=true) then return end
     if s.melee==true and book.icons.evasion then
         check(s,"evasion",true)
         if s.ready.evasion and s.usable.evasion then s.defense="evasion" return end
     end
-    if s.danger>=2 and s.melee==true and book.icons.gouge and s.energy
+    if s.danger>=2 and s.melee==true and (not extra or get(UnitIsUnit,"targettarget","player")==true) and book.icons.gouge and s.energy
         and not s.gougeBlocked and get(UnitIsBossMob,"target")~=true
         and get(C_Spell.IsSpellInRange,id,"target")==true then
         local class=get(UnitClassification,"target")
@@ -692,6 +708,88 @@ local function partyOpponent(unit)
     local slot=getNumber(UnitInRaid,target)
     return slot and slot>=1 and slot<=40 or false
 end
+function ns.CoatingControlRisk()
+    local risk=vulnerable("target",true)
+    if risk~=false then return risk end
+    local count=0
+    for unit in pairs(plates) do
+        count=count+1
+        if count>12 then return end
+        local hostile=get(UnitCanAttack,"player",unit)
+        if hostile==nil then return end
+        if hostile then
+            local status=vulnerable(unit,true)
+            if status~=false then return status end
+        end
+    end
+    return false
+end
+
+-- Score only visible enemies already fighting the player or group. A
+-- previously leading plate wins a close tie only while it remains eligible.
+local priorFocus
+local function assess(s)
+    s.watchCleave=true
+    local count,attackers,n=1,get(UnitIsUnit,"targettarget","player")==true and 1 or 0,0
+    if not next(plates) then
+        priorFocus=nil
+        s.attackers,s.fightCount=attackers,count
+        return
+    end
+    local now=GetTime()
+    local score,best,label,kind,deadline,uncertain
+    for unit in pairs(plates) do
+        n=n+1
+        if n>12 then s.crowded=true priorFocus=nil return end
+        if get(UnitIsUnit,unit,"target")==false and get(UnitIsVisible,unit)==true
+            and get(UnitAffectingCombat,unit)==true and s.known.strike
+            and get(C_Spell.IsSpellInRange,s.known.strike,unit)==true and partyOpponent(unit) then
+            local profile,id=ns.IdentifyEnemy(unit)
+            local clear=vulnerable(unit,true)==false
+            if not id or not clear then uncertain=true end
+            if id and clear then
+                count=count+1
+                local onPlayer=get(UnitIsUnit,unit.."target","player")==true
+                if onPlayer then attackers=attackers+1 end
+                local can,ends,_,name,spell=casting(unit)
+                local row=profile and profile.spells and profile.spells[spell]
+                local rank,why,expires
+                if ends and ends<math.huge and ends>now*1000 then
+                    local p=row and row.priority
+                    if p=="heal" or healing(name,spell) then rank,why=5,"healing"
+                    elseif p=="control" or ns.ControlCast(name,spell) then rank,why=4,"control cast"
+                    elseif p=="danger" or spell and ns.db.dangerIDs[spell] then rank,why=4,"dangerous cast" end
+                    if rank then
+                        expires=ends/1000
+                        if can==false then why=why.." (locked)" end
+                    end
+                end
+                if not rank and profile then
+                    if profile.role=="healer" then rank,why=3,"healer"
+                    elseif profile.role=="caster" then rank,why=2,"caster"
+                    elseif onPlayer then rank,why=1,"attacking you" end
+                end
+                if rank then
+                    local total=rank*10000-(expires and math.min(9000,ends-now*1000) or 0)+(unit==priorFocus and 140 or 0)
+                    if not score or total>score or total==score and unit<best then
+                        local who=profile and profile.name or get(UnitName,unit)
+                        if type(who)=="string" and who~="" then best,score,label,kind,deadline=unit,total,who,why,expires end
+                    end
+                end
+            end
+        end
+    end
+    s.attackers=attackers
+    if not uncertain then s.fightCount=count end
+    s.focusName,s.focusUnit,s.focusKind,s.focusEnd=label,best,kind,deadline
+    priorFocus=best
+    if deadline then
+        s.focusRisk,s.holdBurst=true,true
+        s.planExpiry=math.min(s.planExpiry or math.huge,deadline)
+    end
+    if count>1 then s.planExpiry=math.min(s.planExpiry or math.huge,now+.4) end
+end
+
 local function packCheck(s)
     local n,extra=0,false
     for unit in pairs(plates) do
@@ -782,9 +880,10 @@ function ns.ExtraAttacker(inRangeID)
 end
 
 function ns.PlateEvent(event,unit)
-    if event=="PLAYER_LEAVING_WORLD" then plates,candidates={},{} return end
+    if event=="PLAYER_LEAVING_WORLD" then plates,candidates,priorFocus={},{},nil return end
     if not readable(unit) or type(unit)~="string" or not unit:match("^nameplate%d+$") then return false end
     if event=="NAME_PLATE_UNIT_REMOVED" then
+        if priorFocus==unit then priorFocus=nil end
         plates[unit],candidates[unit]=nil,nil
     elseif event=="NAME_PLATE_UNIT_ADDED" then
         plates[unit],candidates[unit]=true,true
@@ -829,9 +928,15 @@ local function nearbyHeal(s,id,previous)
     local cutoff=now+(s.kickMargin or s.config.margin)+ns.switchTime+(s.kickRemaining or s.kickDelay or 0)+1e-6
     for unit in pairs(candidates) do
         local ok,ends,_,name,spell=casting(unit)
-        if not ok or not ends or ends/1000<=now or not healing(name,spell) then
+        local exact
+        if ok and ends and ends/1000>now and s.autoScene and spell then
+            local profile=ns.IdentifyEnemy(unit)
+            local ability=profile and profile.spells and profile.spells[spell]
+            exact=ability and ability.priority=="heal"
+        end
+        if not ok or not ends or ends/1000<=now or not (exact or healing(name,spell)) then
             candidates[unit]=nil
-        elseif ends/1000>cutoff
+        elseif ends/1000>cutoff and (not s.autoScene or vulnerable(unit,true)==false)
             and get(UnitExists,unit)==true and (s.switchOnly or get(UnitIsUnit,unit,"target")==false)
             and get(UnitIsVisible,unit)==true and get(UnitIsPlayer,unit)==false
             and get(UnitCanAttack,"player",unit)==true and get(UnitIsDeadOrGhost,unit)==false
@@ -947,7 +1052,7 @@ function ns.FlankSuccess(id)
     if id==k.ambush or id==k.garrote or id==k.backstab then ns.ClearFlank() end
 end
 
-function ns.Snapshot(previousSwitch,previousKick)
+function ns.Snapshot(previousSwitch,previousKick,powerUpdate)
     secret,access,tableAccess=issecretvalue,canaccessvalue,canaccesstable
     local cfg, book = ns.RotationConfig(), ns.book
     local k = book.known
@@ -979,7 +1084,7 @@ function ns.Snapshot(previousSwitch,previousKick)
         return s
     end
     if s.valid and book.pve then
-        s.enemy,s.enemyID=ns.IdentifyEnemy()
+        s.enemy,s.enemyID=ns.IdentifyEnemy("target",true)
         if cfg.adaptive then s.boss=s.enemy end
     end
     local record=s.valid and ns.Immunity("target")
@@ -1007,7 +1112,7 @@ function ns.Snapshot(previousSwitch,previousKick)
         check(s,"kick",true)
     elseif not s.stealth then
         if cfg.preset=="normal" then
-            s.context,s.targetHealthRead,s.pace,s.planExpiry,s.lifetime,s.typical,s.environment,s.chain,s.holdBurst,s.targetHP,s.personalHold,s.packReserve=ns.LevelContext(cfg)
+            s.context,s.targetHealthRead,s.pace,s.planExpiry,s.lifetime,s.typical,s.environment,s.chain,s.holdBurst,s.targetHP,s.personalHold,s.packReserve=ns.LevelContext(cfg,s)
         elseif engaged or chainUntil or ns.CurrentPull() then ns.ResetEncounter(false) end
         if cfg.fight=="level" and cfg.preset=="normal" and cfg.adaptive and cfg.opener~="builder"
             and (k.cheap or k.ambush or k.garrote) and not InCombatLockdown()
@@ -1036,6 +1141,7 @@ function ns.Snapshot(previousSwitch,previousKick)
         if cfg.autoMode then
             cfg=automatic(s,cfg)
             s.config=cfg
+            if s.autoScene and not s.targetControl then assess(s) end
         end
         if s.targetControl then return s end
         if cfg.flank and rearUntil and rearUntil>GetTime() then
@@ -1053,6 +1159,7 @@ function ns.Snapshot(previousSwitch,previousKick)
                 ns.BossCast(s,id,name,ends)
             end
             ns.BossAuras(s)
+            if s.autoScene then ns.ReadPhase(s,GetTime()) end
             if s.damageImmune then
                 -- Only exact, unexpired auras qualify. A cast or a hint
                 -- alone cannot stop attacks. Keep self-defense available.
@@ -1108,7 +1215,7 @@ function ns.Snapshot(previousSwitch,previousKick)
         s.bossTarget=get(UnitIsBossMob,"target")==true
         if get(UnitIsPlayer,"target")==false and cfg.adaptive then
             local kind=ns.Environment(book.instance,get(UnitClassification,"target"),s.bossTarget)
-            local key=creatureKey(kind)
+            local key=creatureKey(kind,s)
             s.openerKey=key
             s.earlyThreat=ns.OpeningHistory(key)
             ns.SelectOpener(s,key)
@@ -1123,20 +1230,41 @@ function ns.Snapshot(previousSwitch,previousKick)
     end
 
     checkDefense(s,book)
+    if s.autoScene and s.interruptible then ns.ReserveKick(s,GetTime()) end
     if mayReadPower(combo) then s.cp = getNumber(GetComboPoints, "player", "target") end
     if k.slice and not s.short then
         s.sliceLeft,s.sliceExpires = readSlice(GetTime(), book.sliceAuras)
         check(s, "slice")
     end
     check(s, "evis")
-    optional(s,"riposte")
+    -- A very short burst of *only* power notifications may reuse the
+    -- optional lockouts and planning prices of a sustained rotation. Live
+    -- health, range, resource, CC, casts and usability are still polled.
+    -- Never renew the timestamp from a reused value or reuse a positive
+    -- readiness flag. A queued non-power event invalidates this path.
+    local prior
+    if s.sliceLeft and s.sliceLeft>2 and not s.environment and not s.interruptible and not s.controlled
+        and s.energy and s.cp and s.maximum and not s.switchLeft then
+        local now=GetTime()
+        if powerUpdate and powerUpdate.pricesAt and now-powerUpdate.pricesAt<.09 and now>=powerUpdate.pricesAt
+            and powerUpdate.known==k and powerUpdate.config==cfg and powerUpdate.cp==s.cp
+            and powerUpdate.maximum==s.maximum and s.sliceExpires==powerUpdate.sliceExpires then
+            prior=powerUpdate
+        end
+        s.pricesAt=prior and prior.pricesAt or now
+    end
+    if prior and prior.ready.riposte==false then s.ready.riposte=false else optional(s,"riposte") end
     -- On a plain sustained rotation the current Energy veto is definitive.
     -- A model can still use future cooldowns, so keep all of its probes.
     local plainRenewal=not s.environment and s.sliceLeft and s.sliceLeft>0 and s.energy and s.maximum and s.maximum>0
     if (s.energy or cfg.assist) and not (plainRenewal and s.boot==false and s.shankGain
-        and s.energy+s.shankGain>s.maximum) then optional(s,"shank") end
+        and s.energy+s.shankGain>s.maximum) then
+        if prior and prior.ready.shank==false then s.ready.shank=false else optional(s,"shank") end
+    end
     if s.context~="dying" and not s.holdBurst then
-        if ns.BladeAllowed(cfg) then optional(s,"blade") end
+        if ns.BladeAllowed(cfg) then
+            if prior and prior.ready.blade==false then s.ready.blade=false else optional(s,"blade") end
+        end
         if cfg.burst and cfg.rush and not (plainRenewal and s.energy>.45*s.maximum) then optional(s,"rush") end
         -- Without a projection, Cold Blood only competes at five points.
         -- Keep the query for unknown points and every modeled encounter.
@@ -1182,7 +1310,15 @@ function ns.Snapshot(previousSwitch,previousKick)
         s.checkedEvis = true
     elseif maintaining and s.regen and s.regen > 0 then
         local builder = s.snapshotBuilder or ns.Builder(s)
-        s.cost = {slice=energyCost(k.slice),strike=nil,backstab=nil,evis=nil}
+        -- Only future setup prices may be shared. Re-read the primary
+        -- builder each time. A changed price invalidates the whole quote.
+        local quoted=prior and prior.cost
+        local paid
+        if quoted and builder and builder==prior.snapshotBuilder and quoted[builder] then
+            paid=energyCost(k[builder])
+            if paid~=quoted[builder] then quoted=nil else s.quoteBuilder=builder end
+        else quoted=nil end
+        s.cost = {slice=quoted and quoted.slice or energyCost(k.slice),strike=nil,backstab=nil,evis=nil}
         -- During the final reserve, only a fully funded spare builder
         -- can affect the decision. No damage cooldown is considered.
         local reserve = s.cp and s.cp>0 and s.sliceLeft<=2
@@ -1191,9 +1327,9 @@ function ns.Snapshot(previousSwitch,previousKick)
         if reserve and (s.sliceLeft<=1+cfg.margin or not s.usable.slice or not s.maximum
            or s.energy+(2+ns.renewalSlack)*s.regen<s.maximum or s.cp>=ns.FinishAt(s)) then return s end
         s.checkedBuilders = true
-        if builder then s.cost[builder] = energyCost(k[builder]) end
+        if builder then s.cost[builder] = paid or energyCost(k[builder]) end
         if builder == "backstab" and k.strike then
-            s.cost.strike = energyCost(k.strike)
+            s.cost.strike = quoted and quoted.strike or energyCost(k.strike)
         end
         if reserve then return s end
         -- Skip cost tables for known unavailable cooldowns. An unknown
@@ -1208,7 +1344,7 @@ function ns.Snapshot(previousSwitch,previousKick)
            (s.cost.blade or s.cost.riposte or cfg.strategy=="finish" or (s.ready.shank and s.boot)
              or (builder=="backstab" and s.cost.strike)))) then
             s.checkedEvis = true
-            s.cost.evis = energyCost(k.evis)
+            s.cost.evis = quoted and quoted.evis or energyCost(k.evis)
         end
     end
     if s.environment and s.melee==true and s.config.adaptive and not s.controlled then

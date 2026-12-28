@@ -1,4 +1,4 @@
--- Read only the current hostile target. A profile is independent of pull
+-- Read only the requested hostile unit. A profile is independent of pull
 -- history, training, role estimates, health and the selected preset.
 local _,ns=...
 local function readable(v)
@@ -40,7 +40,7 @@ local mapByZone={
     [209]=33,[491]=47,[717]=34,[718]=43,[719]=48,[721]=90,[722]=129,[796]=189,
     [1176]=209,[1337]=70,[1477]=109,[1581]=36,[1583]=229,[1584]=230,[1977]=309,
     [2017]=329,[2057]=289,[2100]=349,[2159]=249,[2557]=429,[2677]=469,
-    [2717]=409,[3428]=531,[3429]=509,[3456]=533,
+    [2437]=389,[2717]=409,[3428]=531,[3429]=509,[3456]=533,
 }
 local function matchesMap(profile)
     local expected=mapByZone[profile.zone]
@@ -50,11 +50,16 @@ local function matchesMap(profile)
     -- Defias Watchmen also patrol the uninstanced Westfall mines.
     return map==expected or (profile.id==1725 and map==0)
 end
-function ns.IdentifyEnemy()
-    if read(UnitExists,"target")~=true or read(UnitCanAttack,"player","target")~=true
-        or read(UnitIsDeadOrGhost,"target")~=false or read(UnitIsPlayer,"target")~=false
-        or (UnitPlayerControlled and read(UnitPlayerControlled,"target")~=false) then return end
-    local id=ns.PublicCreatureID("target")
+function ns.IdentifyEnemy(unit,validated)
+    unit=unit or "target"
+    -- Only the synchronous snapshot has already run ValidTarget. Every
+    -- standalone, tooltip and plate lookup must establish hostility itself.
+    if not (unit=="target" and validated==true) then
+        if read(UnitExists,unit)~=true or read(UnitCanAttack,"player",unit)~=true
+            or read(UnitIsDeadOrGhost,unit)~=false then return end
+    end
+    if read(UnitIsPlayer,unit)~=false or (UnitPlayerControlled and read(UnitPlayerControlled,unit)~=false) then return end
+    local id=ns.PublicCreatureID(unit)
     if id then
         local b=ns.enemyProfiles and ns.enemyProfiles[id]
         if b and matchesMap(b) then return b,id end
@@ -74,6 +79,7 @@ function ns.BossAuras(s)
                 local expires=a.expirationTime
                 if readable(expires) and type(expires)=="number" and expires>GetTime() and expires<math.huge then
                     s.planExpiry=math.min(s.planExpiry or math.huge,expires)
+                    s.phaseAura,s.phaseExpires=row,expires
                     if row.immune then s.damageImmune,s.immuneEnd=row.id,expires end
                     -- Keep a concurrent cast's interrupt evidence. An observed
                     -- immunity takes precedence over a positive burst cue.

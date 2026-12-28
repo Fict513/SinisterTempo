@@ -760,7 +760,7 @@ function ns.Choose(s)
         if cfg.kickHeals and s.switchLeft and budget and budget+ns.switchTime<s.switchLeft then
             return "kick","SWITCH","NEARBY"
         end
-        if s.interruptible then
+        if s.interruptible and not s.kickReserved then
             if immediate then return "kick","INTERRUPT" end
             if not cfg.kickHeals and budget and s.castLeft and budget<s.castLeft then return "kick","PREPARE" end
         end

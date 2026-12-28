@@ -1,8 +1,8 @@
-# Encounter reference for Sinister Tempo 17
+# Encounter reference for Sinister Tempo 18
 
-## Predator coverage
+## Foresight coverage
 
-The [active index](SinisterTempo/Roster.lua) has 404 creature profiles. The existing encounter browser lists 350 of them. Use `/stempo enemy` to inspect the current target, including 54 additional profiles. Identity uses a readable hostile creature ID and checks known instance maps. A heal can invalidate a timing sample while preserving the target profile.
+The [original roster](SinisterTempo/Roster.lua) and [Atlas](SinisterTempo/Atlas.lua) cover 1,162 creatures. The historical encounter browser still lists 350. Use `/stempo enemy` for the full live target lookup. [Review sources, coverage and limits](docs/SinisterTempo/ATLAS-18.md).
 
 | Evidence | What it supports |
 | --- | --- |
@@ -12,7 +12,7 @@ The [active index](SinisterTempo/Roster.lua) has 404 creature profiles. The exis
 | Current interruptible cast, range, readiness and Energy | A Kick recommendation |
 | Supported active immunity | Hold attacks until the effect ends or disappears |
 
-162 profiles have at least one exact spell reference, including 89 with multiple cast IDs. The index records 275 creature and cast combinations and 21 creature and aura combinations. Reference data from Classic can differ in Forever. A role or a name alone cannot establish immunity, interruptibility or a safe second target.
+920 profiles have at least one exact spell reference, including 405 with multiple cast IDs. The index records 1,462 creature and cast combinations and 21 creature and aura combinations. Reference data from Classic can differ in Forever. A role or a name alone cannot establish immunity, interruptibility or a safe second target.
 
 [See the matched replay](validation/comparison.txt) · [Arcane Bubble preview](pictures/immunity.png) · [Whitemane preview](pictures/interrupt.png)
 

@@ -1,5 +1,26 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 18.0.0 · Foresight
+
+[Download Sinister Tempo 18.0.0 for WoW Forever](https://github.com/Fict513/SinisterTempo/releases/download/v18.0.0/SinisterTempo-18.0.0-WoW-Forever.zip) · [Try the HUD](https://github.com/Fict513/SinisterTempo/releases/download/v18.0.0/SinisterTempo-18.0.0-Foresight.html) · [Explore settings](https://github.com/Fict513/SinisterTempo/releases/download/v18.0.0/SinisterTempo-18.0.0-Help.html)
+
+![One Rogue action and two manual poison buttons](https://raw.githubusercontent.com/Fict513/SinisterTempo/v18.0.0/pictures/foresight.png)
+
+**Foresight** compares the next few attacks, checks for nearby threats and keeps one recommendation on screen. With predictive Kick enabled, it can save Kick during a familiar Lightning Bolt when two comparable fights point to an imminent heal. A real interrupt prompt still requires an interruptible cast in reach.
+
+- **Enemy coverage** grows to 1,162 profiles. 920 have specific spell or aura IDs. The [reference and sources](https://github.com/Fict513/SinisterTempo/blob/v18.0.0/docs/SinisterTempo/ATLAS-18.md) explain where Classic encounters may differ in Forever.
+- **Survival and bosses** account for enemies attacking you, crowd control, observed immunities, vulnerability windows and repeated phase timing. An expected phase can briefly delay burst. Only a confirmed immunity can trigger an immunity hold.
+- **Poisons** factor in stock, weapon speed, immunity, nearby control and likely fight length. Right-click a bottle to choose its poison and left-click to apply it outside combat. A suggestion never changes your selection.
+- **Personal timing** uses comparable kills from this session and checks a proposed adjustment against later fights. Use `/stempo foresight` to review the evidence, `/stempo enemy` for target information and `/stempo why` for the current action.
+
+**Setup** · Extract the SinisterTempo folder into `World of Warcraft/_forever_/Interface/AddOns/` with WoW closed. Start the game, run `/stempo check`, then use `/stempo auto on` outside combat for automatic advice. Auto is optional and keeps your existing preference. You choose targets, move and press each ability.
+
+**Prerelease** · Interface 16001. The packaged build passed 477 Lua test scripts. One of those scripts ran 920 individually selectable NPC scenario suites. With Auto off, the packaged multiple-enemy benchmark measured 24.17 µs per update against a 25 µs target. The separate single-target Auto benchmark measured 41.33 µs. The [58-checkpoint replay](https://github.com/Fict513/SinisterTempo/blob/v18.0.0/validation/comparison.txt) caught all 17 priority interrupts and suggested none on seven ineligible casts. These are simulated results. Live combat, poison replacement, controller behavior and DPS remain unverified.
+
+[Detailed guide](https://github.com/Fict513/SinisterTempo/blob/v18.0.0/GUIDE.md) · [Timing results](https://github.com/Fict513/SinisterTempo/blob/v18.0.0/validation/performance.txt)
+
+**ZIP SHA-256** `37C4536F6C6C9A0477DFB75DE6449774A6D18E14881E172056B4CF3FE15E74F0`
+
 ## Sinister Tempo 17.0.0 · Predator
 
 [Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-WoW-Forever.zip) · [Try the HUD](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-Predator.html) · [Explore the settings](https://github.com/Fict513/SinisterTempo/releases/download/v17.0.0/SinisterTempo-17.0.0-Help.html)
