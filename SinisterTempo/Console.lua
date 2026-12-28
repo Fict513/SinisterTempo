@@ -109,7 +109,7 @@ function ns.VirtuosoPages(pages,tile)
             or "Start saves up to 32 pairs on this character. You change the threshold yourself."
         text(p,25,374,654,note,"muted",13,38)
         local arg=t.configured and (t.enabled and "pause" or "resume") or "start 2 3"
-        nav(p,{{"toggle",t.configured and (t.enabled and "Pause" or "Resume") or "Start 2 vs 3",function() ns.TrialCommand(arg) ns.RefreshStudio() end},
+        nav(p,{{"toggle",t.configured and (t.enabled and "Pause" or "Resume") or "Start 2 vs 3",function() ns.TrialCommand(arg) ns.RefreshStudio() end,nil,ns.L.controlHelp.detail[arg=="pause" and "pauseTrial" or arg=="resume" and "resumeTrial" or "startTrial"]},
             {"instructions","Instructions","trials help"},{"legacy","Session report",ns.TrialReport},{"status","Refresh","trials status"}})
     end
     function pages.accuracyView(p)

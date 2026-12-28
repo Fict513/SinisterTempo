@@ -13,8 +13,8 @@ function ns.DrawQuick()
         ui.button(p,key,12+(i-1)%2*127,88+math.floor((i-1)/2)*38,121,L[key] or "Resume",
             key,ui.activeMode()==key,nil,L[key.."Tip"] or L.normalTip)
     end
-    local change,hint=ui.effectiveStrategy()
-    ui.button(p,"strategy",12,164,248,"Strategy   "..L["strategy_"..ns.RotationConfig().strategy],change,false,nil,hint)
+    local change,hint,detail=ui.effectiveStrategy()
+    ui.button(p,"strategy",12,164,248,"Strategy   "..L["strategy_"..ns.RotationConfig().strategy],change,false,nil,hint).hintDetail=detail
     ui.button(p,"burst",12,202,121,db.burst and "Burst on" or "Burst off",db.burst and "burst off" or "burst on",false,db.burst and "green",L.burstTip)
     local name,action=ui.kick()
     ui.button(p,"kick",139,202,121,"Kick   "..name,action,false,nil,L.kickTip)
@@ -34,7 +34,10 @@ end
 function ns.ToggleQuick()
     if InCombatLockdown() then return end
     if ns.panel then ns.panel:Hide() end
-    ns.quick=ns.quick or ui.window("SinisterTempoQuick",272,390)
+    if not ns.quick then
+        ns.quick=ui.window("SinisterTempoQuick",272,390)
+        ns.quick:SetScript("OnHide",ns.HideWindowHelp)
+    end
     local p=ns.quick
     if p:IsShown() then return p:Hide() end
     p:ClearAllPoints()

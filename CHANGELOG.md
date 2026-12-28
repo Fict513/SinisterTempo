@@ -1,5 +1,21 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 16.3.0 · Interface Help
+
+[Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-WoW-Forever.zip) · [Illustrated setup](https://github.com/Fict513/SinisterTempo/blob/v16.3.0/README.md) · [Download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-Help.html)
+
+Open `/stempo panel` and hover over a control to see what it does. English tooltips are available immediately in Quick settings, all eight panel tabs and 54 Studio pages.
+
+- Check which strategy a click will select next and what a confirmation will change.
+- Get help with setup, replays, profile fields and HUD placement.
+- The locked HUD stays click-through. This update leaves combat recommendations and saved preferences unchanged.
+
+Open the optional HTML preview in a browser to explore 67 example screens without launching WoW. Only the ZIP goes into your addon installation.
+
+**WoW Forever prerelease · Interface 16001.** All 466 offline Lua suites passed, including 4,961 hover checks across four locales. The simulated combat benchmark measured 29.92 µs per update against a 25 µs target. In-game testing remains pending.
+
+**ZIP SHA-256** `1642A0B5E341D02E46822E1E99A282384E72433E520436F3FBE4E3464A23C483`
+
 ## Sinister Tempo 16.2.0 · Position, Crowd Control and Utility
 
 [Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v16.2.0/SinisterTempo-16.2.0-WoW-Forever.zip) · [Illustrated setup](https://github.com/Fict513/SinisterTempo/blob/v16.2.0/README.md) · [New settings](https://github.com/Fict513/SinisterTempo/blob/v16.2.0/GUIDE.md#position-crowd-control-and-utility)

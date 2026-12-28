@@ -225,6 +225,7 @@ local function show(p)
             show(p)
         end,p.page==k)
     end
+    p.box.hint=L.controlHelp.fields[p.page]
     if p.page~="shareView" and p.page~="reportView" then p.box:ClearFocus() p.box:Hide() end
     pages[p.page](p)
     ui.finish(p)
@@ -246,7 +247,7 @@ function ns.OpenStudio(cmd,code)
         p:SetPoint("CENTER",UIParent,"CENTER",0,0)
         p:SetMovable(true)
         p:RegisterForDrag("LeftButton")
-        p:SetScript("OnDragStart",function() if not InCombatLockdown() then p:StartMoving() end end)
+        p:SetScript("OnDragStart",function() if not InCombatLockdown() then ns.HideWindowHelp(p) p:StartMoving() end end)
         p:SetScript("OnDragStop",function() p:StopMovingOrSizing() end)
         p.box=CreateFrame("EditBox",nil,p)
         p.box:SetPoint("TOPLEFT",p,"TOPLEFT",37,-242)
@@ -256,9 +257,10 @@ function ns.OpenStudio(cmd,code)
         p.box:SetFont(STANDARD_TEXT_FONT,14,"")
         p.box:SetTextColor(.94,.92,1)
         p.box:EnableMouse(true)
+        ns.AttachHelp(p.box,p)
         p.box:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
         p.box:SetScript("OnEnterPressed",function(self) self:ClearFocus() if p.page=="shareView" then validate(p) end end)
-        p:SetScript("OnHide",function() p.box:ClearFocus() p:StopMovingOrSizing() p.preview,p.draft,p.code=nil,nil,nil end)
+        p:SetScript("OnHide",function() ns.HideWindowHelp(p) p.box:ClearFocus() p:StopMovingOrSizing() p.preview,p.draft,p.code=nil,nil,nil end)
         ns.studio=p
     end
     local p=ns.studio

@@ -70,6 +70,7 @@ local category = {GetID=function() return 17 end}
 local function control(cat, setting, tip)
     eq(cat, setting.owner)
     eq(type(tip), "string")
+    assert(#tip>12 and tip~=setting.label)
     rows = rows + 1
 end
 env.Settings = {
@@ -112,6 +113,7 @@ env.Settings = {
             Add=function(self, value, label, tip)
                 eq(type(label),"string")
                 eq(type(tip),"string")
+                assert(#tip>12 and tip~=label,label)
                 self[#self+1]=value
             end,
             GetData=function(self) return self end,

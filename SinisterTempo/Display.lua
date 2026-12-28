@@ -315,6 +315,8 @@ local function showUtility(key)
 end
 
 local function resetEffects()
+    ns.HideHelp(frame)
+    frame.hint=nil
     showUtility()
     ns.HideInstinct()
     if drill then
@@ -417,8 +419,10 @@ function ns.CreateDisplay()
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
     frame:RegisterForDrag("LeftButton")
+    ns.AttachHelp(frame)
     frame:SetScript("OnDragStart", function()
         if ns.db.unlocked and not InCombatLockdown() then
+            ns.HideHelp(frame)
             dragging = true
             frame:StartMoving()
         end
@@ -777,6 +781,7 @@ end
 
 function ns.Preview()
     resetEffects()
+    frame.hint=L.controlHelp.fields.position
     if selected and demo() then return end
     local book = ns.book
     if ns.db.resources then
@@ -836,6 +841,7 @@ end
 
 local function drillClick(_,button)
     if not drill or ns.practice~=drill or InCombatLockdown() then return end
+    ns.HideHelp(frame)
     if button=="LeftButton" then ns.PracticeResponse()
     elseif button=="RightButton" then ns.PracticeCommand("off") end
 end
@@ -846,6 +852,7 @@ function ns.RenderTimedPractice(r,now)
     if drill~=r then
         staticResources(r)
         drill=r
+        frame.hint=L.controlHelp.fields.practice
         frame:EnableMouse(true)
         frame:SetScript("OnMouseDown",drillClick)
         if r.phase~="start" then

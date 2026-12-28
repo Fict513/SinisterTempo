@@ -46,8 +46,9 @@ function pages.overview(p)
         text(p,185,y+4,104,title)
         button(p,key,291,y,186,value,action,false,color,hint)
     end
-    local change,hint=ui.effectiveStrategy()
+    local change,hint,detail=ui.effectiveStrategy()
     row("strategy",290,"Strategy",L["strategy_"..cfg.strategy],change,hint)
+    p.controls.strategy.hintDetail=detail
     row("burst",332,"Burst",db.burst and L.ON or L.OFF,db.burst and "burst off" or "burst on",L.burstTip,db.burst and "green")
     local kick,cycleKick=ui.kick()
     row("kick",374,"Kick",kick,cycleKick,L.kickTip)
@@ -61,7 +62,8 @@ function pages.rotation(p)
     for i,key in ipairs({"strategy","levelStrategy","bossStrategy","packStrategy"}) do
         local y=127+(i-1)*37
         text(p,185,y+4,246,L[key])
-        button(p,key,450,y,240,L["strategy_"..db[key]],ui.cycle(key,ns.choices[key]),false,nil,L[key.."Tip"])
+        local hint,detail=ui.cycleHint(key,ns.choices[key])
+        button(p,key,450,y,240,L["strategy_"..db[key]],ui.cycle(key,ns.choices[key]),false,nil,hint).hintDetail=detail
     end
     ui.step(p,"threshold",185,278,505,L.threshold,1," CP")
     ui.step(p,"margin",185,317,505,"Reaction margin",0.1,"s")
@@ -69,7 +71,8 @@ function pages.rotation(p)
     toggle(p,"dagger",185,395,245,L.dagger)
     toggle(p,"cleave",439,395,251,L.cleave)
     text(p,185,438,238,"Usual fight type")
-    button(p,"fight",450,434,240,L[db.fight],ui.cycle("fight",ns.choices.fight),false,nil,L.fightTip)
+    local hint,detail=ui.cycleHint("fight",ns.choices.fight)
+    button(p,"fight",450,434,240,L[db.fight],ui.cycle("fight",ns.choices.fight),false,nil,hint).hintDetail=detail
 end
 
 function pages.cooldowns(p)
@@ -91,7 +94,8 @@ end
 function pages.appearance(p)
     local db=ns.db
     text(p,185,131,115,"Frame")
-    button(p,"style",310,127,120,L[db.style],ui.cycle("style",ns.choices.style),false,nil,L.styleTip)
+    local hint,detail=ui.cycleHint("style",ns.choices.style)
+    button(p,"style",310,127,120,L[db.style],ui.cycle("style",ns.choices.style),false,nil,hint).hintDetail=detail
     button(p,"minimap",445,127,245,db.minimapHidden and "Show minimap button" or "Hide minimap button",db.minimapHidden and "minimap show" or "minimap hide")
     ui.step(p,"size",185,169,245,"Icon size",2)
     ui.step(p,"scale",445,169,245,"Scale",5,"%")
@@ -232,7 +236,7 @@ local function create()
     p:SetMovable(true)
     p:RegisterForDrag("LeftButton")
     p:SetScript("OnDragStart",function()
-        if not InCombatLockdown() then p.dragging=true p:StartMoving() end
+        if not InCombatLockdown() then ns.HideWindowHelp(p) p.dragging=true p:StartMoving() end
     end)
     p:SetScript("OnDragStop",stopMove)
     local box=CreateFrame("EditBox",nil,p)
@@ -241,6 +245,8 @@ local function create()
     box:SetMaxLetters(24)
     box:SetAutoFocus(false)
     box:EnableMouse(true)
+    ns.AttachHelp(box,p)
+    box.hint,box.hintTitle=L.controlHelp.fields.profileName,L.panelTabs[7]
     box:SetTextColor(.97,.93,.85)
     box:SetSize(480,32)
     box:SetPoint("TOPLEFT",p,"TOPLEFT",197,-171)
@@ -253,6 +259,7 @@ local function create()
     box:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
     box:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
     p:SetScript("OnHide",function()
+        ns.HideWindowHelp(p)
         stopMove(p)
         if p.reviewing and ns.replayStep and not InCombatLockdown() then ns.ReplayCommand("off") end
         p.reviewing=nil
@@ -269,7 +276,7 @@ function ns.RefreshPanel()
     fit(p)
     ui.begin(p)
     text(p,68,12,201,"Sinister Tempo","gold",22,40)
-    button(p,"dashboard",288,15,162,L.dashboard,"dashboard",false,"gold",L.momentumTip)
+    button(p,"dashboard",288,15,162,L.dashboard,"dashboard",false,"gold")
     if p.version then text(p,510,21,137,p.version,"muted",13,24,"RIGHT") end
     button(p,"close",667,15,32,"X",function() p:Hide() end,false,"gold")
     text(p,24,451,125,"WoW Forever","muted",13)

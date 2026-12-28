@@ -5,6 +5,7 @@ local positions={{"queue",106,2},{"note",106,-36},{"bar",106,39},{"badge",106,68
 local function clamp(n) return max(-500,min(500,floor(n+.5))) end
 local function start(f)
     if InCombatLockdown() then return end
+    ns.HideHelp(f)
     f.x,f.y=f:GetCenter()
     if f.x and f.y then f:StartMoving() end
 end
@@ -57,6 +58,8 @@ function ns.Arrange(refresh)
                 f:SetScript("OnDragStart",start)
                 f:SetScript("OnDragStop",stop)
             else label:SetText("Done") f:SetScript("OnClick",ns.EndArrange) end
+            ns.AttachHelp(f)
+            f.hint=ns.L.controlHelp.fields[f.group or "done"]
             ns.handles[j]=f
         end
         f:ClearAllPoints()

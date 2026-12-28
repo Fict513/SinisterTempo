@@ -2,21 +2,23 @@
 
 <img src="pictures/icon.png" alt="Sinister Tempo silver dagger on a purple clock" width="82">
 
-# Sinister Tempo 16.2.0 · Cadence
+# Sinister Tempo 16.3.0 · Cadence
 
 **A leveling and combat guide for Rogues in WoW Forever**
 
-[**⬇ Download the addon ZIP**](https://github.com/Fict513/SinisterTempo/releases/download/v16.2.0/SinisterTempo-16.2.0-WoW-Forever.zip) · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.2.0) · [Detailed guide](GUIDE.md)
+[**⬇ Download the addon ZIP**](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-WoW-Forever.zip) · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.3.0) · [Detailed guide](GUIDE.md)
 
 </div>
 
 Sinister Tempo shows **one main icon** to help you decide what to press next. It checks your Energy, combo points and learned abilities. You choose the target and press every key yourself.
 
+**New in 16.3.0** · Open `/stempo panel` and hover over a control to learn what it does before clicking. [See an example](pictures/interface-help.png) or [download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-Help.html) and open it in your browser.
+
 ## 📦 Install in three steps
 
-1. **Close WoW** and [download SinisterTempo-16.2.0-WoW-Forever.zip](https://github.com/Fict513/SinisterTempo/releases/download/v16.2.0/SinisterTempo-16.2.0-WoW-Forever.zip). Skip GitHub’s automatic **Source code** downloads.
+1. **Close WoW** and [download SinisterTempo-16.3.0-WoW-Forever.zip](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-WoW-Forever.zip). Skip GitHub’s automatic **Source code** downloads.
 2. **Extract the ZIP** and copy the **SinisterTempo** folder into `World of Warcraft\_forever_\Interface\AddOns\`. If updating, move your old SinisterTempo folder outside AddOns first. Keep your **WTF** folder for your settings.
-3. **Start WoW Forever**. At character selection, open **AddOns**, enable **Sinister Tempo** and log in on your Rogue. Type `/stempo check` in chat and look for **Sinister Tempo 16.2.0**.
+3. **Start WoW Forever**. At character selection, open **AddOns**, enable **Sinister Tempo** and log in on your Rogue. Type `/stempo check` in chat and look for **Sinister Tempo 16.3.0**.
 
 <details>
 <summary>📂 Can’t find the addon in the list?</summary>
@@ -151,11 +153,11 @@ Open `/stempo cockpit` to change the display. **Advanced** can show up to four p
 
 ## 🔧 Help and compatibility
 
-**WoW Forever · Interface 16001 · Combat Rogue PvE · Prerelease.** The 16.2.0 ZIP passed 465 offline Lua suites. The offline benchmark with Auto off measured 31.33 µs per update against a 25 µs target. Live performance and leveling gains remain unverified.
+**WoW Forever · Interface 16001 · Combat Rogue PvE · Prerelease.** The 16.3.0 ZIP passed 466 offline Lua suites. The offline benchmark with Auto off measured 29.92 µs per update against a 25 µs target. Live performance and leveling gains remain unverified.
 
 [Detailed guide](GUIDE.md) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md) · [Report a problem](https://github.com/Fict513/SinisterTempo/issues/new)
 
 If you report a problem, include the version and build from `/stempo check`, the steps that triggered it and any Lua error. Remove personal details first. The older `/trg` shortcut still works.
 
 
-**ZIP SHA-256** `F946E0783175B04A805858AA818D9EC466E5A266F7A90EAA24D5C779B91263F4`
+**ZIP SHA-256** `1642A0B5E341D02E46822E1E99A282384E72433E520436F3FBE4E3464A23C483`

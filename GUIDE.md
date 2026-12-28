@@ -1,18 +1,28 @@
-# Sinister Tempo 16.2.0 · Detailed guide
+# Sinister Tempo 16.3.0 · Detailed guide
 
 [⬅ Illustrated setup](README.md) · [Offline tests](#offline-test-selection)
 
 A manual PvE rotation advisor for Combat Rogues in WoW Forever. Keep one clear action cue, review the last fight or compare how two strategies perform across similar fights. You choose every target, ability and item.
 
-**[Download Sinister Tempo 16.2.0](https://github.com/Fict513/SinisterTempo/releases/download/v16.2.0/SinisterTempo-16.2.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.2.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
+**[Download Sinister Tempo 16.3.0](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-WoW-Forever.zip)** · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.3.0) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md)
 
-**Prerelease** for interface 16001. All 465 offline Lua suites passed on the packaged copy. The packaged offline benchmark with Auto off measured 31.33 µs per update, above the 25 µs target. In-game checks remain open.
+**Prerelease** for interface 16001. All 466 offline Lua suites passed on the packaged copy. The packaged offline benchmark with Auto off measured 29.92 µs per update, above the 25 µs target. In-game checks remain open.
 
 ## Install and start
 
 1. Close the game. Extract the linked addon ZIP into `World of Warcraft\_forever_\Interface\AddOns`. GitHub's automatic source archives add an extra wrapper.
 2. Confirm the manifest is at `AddOns\SinisterTempo\SinisterTempo.toc`, then launch the game and enable Sinister Tempo on your Rogue.
-3. Run `/stempo check` and confirm **16.2.0**. Use `/stempo cadence` to open the dashboard or `/stempo onboarding` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
+3. Run `/stempo check` and confirm **16.3.0**. Use `/stempo cadence` to open the dashboard or `/stempo onboarding` for setup. Your existing HUD selection carries over. The `/trg` alias still works.
+
+## Interface help
+
+Open `/stempo panel` and hover over a button, tab or input field. English tooltips are on by default in Quick settings, all eight tabs and 54 Studio pages. Strategy buttons show what the next click will select. Confirmation prompts explain the effect before you commit.
+
+During setup or practice, hover over the HUD and its positioning handles for instructions. The locked HUD stays click-through during normal play. The Armory tooltip setting only affects item comparisons.
+
+![Interface help in the Overview panel](pictures/interface-help.png)
+
+[Download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-Help.html) and open it in a browser to explore 67 simulated screens. The preview is separate from the addon ZIP.
 
 ## Position, crowd control and utility
 
@@ -287,9 +297,10 @@ Apex recognizes Whitemane, Doan, Herod and Baron Geddon. Encounter hints depend 
 
 ## Offline test selection
 
-The repository includes 338 standalone Lua suites and six test helpers for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
+The repository includes 339 standalone Lua suites and six test helpers for the new features and the preceding engine. Run them with Lua 5.1 from the repository root. Only the runtime folder is included in the addon ZIP.
 
 ```sh
+lua5.1 tests/tooltips163.lua
 lua5.1 tests/flank162.lua
 lua5.1 tests/control162.lua
 lua5.1 tests/utility162.lua
@@ -318,4 +329,4 @@ lua5.1 tests/engine100.lua
 lua5.1 tests/switch.lua
 ```
 
-**ZIP SHA-256** `F946E0783175B04A805858AA818D9EC466E5A266F7A90EAA24D5C779B91263F4`
+**ZIP SHA-256** `1642A0B5E341D02E46822E1E99A282384E72433E520436F3FBE4E3464A23C483`

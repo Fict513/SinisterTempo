@@ -27,18 +27,16 @@ local function write(t,value,size,color,align)
     t:SetText(value)
 end
 local function leave(b)
-    if GameTooltip and GameTooltip:IsOwned(b) then GameTooltip:Hide() end
+    ns.HideHelp(b)
     b.fill:SetColorTexture(unpack(colors[b.active and "selected" or b.tab and "ink" or "dark"]))
 end
 local function enter(b)
     b.fill:SetColorTexture(unpack(colors.hover))
-    if not b.hint or not GameTooltip then return end
-    GameTooltip:SetOwner(b,"ANCHOR_RIGHT")
-    GameTooltip:AddLine(b.hint,1,.91,.75,true)
-    GameTooltip:Show()
+    ns.ShowHelp(b)
 end
 local function button(parent)
     local b=CreateFrame("Button",nil,parent)
+    b.helpWindow=parent
     b.edge=b:CreateTexture(nil,"BACKGROUND")
     b.edge:SetAllPoints(b)
     b.fill=b:CreateTexture(nil,"BORDER")
@@ -90,13 +88,17 @@ function ui.window(name,w,h)
     return p
 end
 function ui.begin(p)
+    ns.HideWindowHelp(p)
     for _,list in pairs(p.pool) do list.used=0 end
     for key in pairs(p.controls) do p.controls[key]=nil end
 end
 function ui.finish(p)
     for key,list in pairs(p.pool) do
         for i=list.used+1,#list do
-            if key=="button" then list[i].action=nil end
+            if key=="button" then
+                local b=list[i]
+                b.action,b.hint,b.hintTitle,b.hintDetail=nil,nil,nil,nil
+            end
             list[i]:Hide()
         end
     end
@@ -117,7 +119,8 @@ end
 function ui.button(p,key,x,y,w,name,action,active,color,hint,h)
     local b=take(p,"button",x,y,w,h or 32)
     p.controls[key]=b
-    b.action,b.hint=action,hint
+    b.action,b.hintTitle=action,name
+    b.hint,b.hintDetail=ns.ControlHint(p,key,action,hint,active)
     if b.icon then b.icon:Hide() end
     style(b,name,active,color)
     return b
@@ -125,6 +128,7 @@ end
 function ui.spellButton(p,key,x,y,row,slot,selected,action)
     local b=ui.button(p,key,x,y,57,"",action,selected,nil,
         string.format("+%.1fs   %s   %s",row.time,row.spell,ns.L[row.reason] or ns.L.UNKNOWN),56)
+    b.hintTitle=row.spell
     b.icon=b.icon or b:CreateTexture(nil,"ARTWORK")
     place(b.icon,b,5,5,47,46)
     b.icon:SetTexture(row.texture)
@@ -136,6 +140,7 @@ end
 function ui.tab(p,key,index,title)
     local b=place(button(p),p,12,81+(index-1)*41,142,35)
     b.tab=true
+    b.hintTitle,b.hint=title,ns.L.controlHelp.tabs[key]
     local stripe=b:CreateTexture(nil,"ARTWORK")
     place(stripe,b,0,0,3,35)
     stripe:SetColorTexture(unpack(colors.gold))
@@ -157,31 +162,52 @@ end
 function ui.toggle(p,key,x,y,width,title)
     local on=ns.db[key]
     ui.text(p,x,y+4,width-76,title)
-    ui.button(p,key,x+width-68,y,68,on and ns.L.ON or ns.L.OFF,
+    local b=ui.button(p,key,x+width-68,y,68,on and ns.L.ON or ns.L.OFF,
         function() ns.SetOption(key,not on) end,false,on and "green" or "muted",ns.L[key.."Tip"])
+    b.hintTitle=title
+    b.hintDetail=ns.L.controlHelp.detail.nextValue:format(on and ns.L.OFF or ns.L.ON)
 end
 function ui.step(p,key,x,y,width,title,step,suffix)
     local value=ns.db[key]
     local range=ns.ranges[key]
     ui.text(p,x,y+4,width-142,title)
-    local function change(direction)
-        return function()
-            local n=math.min(range[2],math.max(range[1],value+direction*step))
-            ns.SetOption(key,n)
-        end
+    local function change(x,direction)
+        local lower=direction<0
+        local n=math.min(range[2],math.max(range[1],value+direction*step))
+        local limit=math.abs(n-value)<.00001
+        local b=ui.button(p,key..(lower and "Minus" or "Plus"),x,y,32,lower and "-" or "+",
+            function() ns.SetOption(key,n) end,false,limit and "muted" or "gold",ns.L[key.."Tip"])
+        local d=ns.L.controlHelp.detail
+        b.hintTitle=title
+        b.hintDetail=limit and d.limit:format(lower and d.min or d.max)
+            or d.value:format(title,key=="margin" and string.format("%.1f",n) or tostring(n),suffix or "")
     end
     local left=x+width-132
-    ui.button(p,key.."Minus",left,y,32,"-",change(-1),false,value<=range[1] and "muted" or "gold",ns.L[key.."Tip"])
+    change(left,-1)
     local str=key=="margin" and string.format("%.1f",value) or tostring(value)
     ui.text(p,left+32,y,68,str..(suffix or ""),nil,14,32,"CENTER")
-    ui.button(p,key.."Plus",left+100,y,32,"+",change(1),false,value>=range[2] and "muted" or "gold",ns.L[key.."Tip"])
+    change(left+100,1)
+end
+local function nextOption(key,values)
+    for i,v in ipairs(values) do
+        if v==ns.db[key] then return values[i%#values+1] end
+    end
 end
 function ui.cycle(key,values)
     return function()
-        for i,v in ipairs(values) do
-            if v==ns.db[key] then return ns.SetOption(key,values[i%#values+1]) end
-        end
+        local nextValue=nextOption(key,values)
+        if nextValue~=nil then return ns.SetOption(key,nextValue) end
     end
+end
+function ui.cycleHint(key,values)
+    local value=nextOption(key,values)
+    if not value then return ns.L[key.."Tip"] end
+    local id=(key=="strategy" or key:match("Strategy$")) and "strategy_"..value or value
+    local detail=ns.L.controlHelp.detail.nextValue:format(ns.L[id] or value)
+    local current=(key=="strategy" or key:match("Strategy$")) and "strategy_"..ns.db[key] or ns.db[key]
+    local meaning=ns.L[current.."Tip"]
+    local scope=ns.L[key.."Tip"]
+    return meaning and scope.." "..meaning or scope,detail
 end
 function ui.activeMode()
     return ns.db.preset=="normal" and ns.db.fight or ns.db.preset
@@ -189,7 +215,7 @@ end
 function ui.effectiveStrategy()
     local key=ui.activeMode().."Strategy"
     if not ns.db[key] or ns.db[key]=="inherit" then key="strategy" end
-    return ui.cycle(key,ns.choices.strategy),ns.L[key.."Tip"]
+    return ui.cycle(key,ns.choices.strategy),ui.cycleHint(key,ns.choices.strategy)
 end
 function ui.hold()
     local cfg=ns.RotationConfig()
