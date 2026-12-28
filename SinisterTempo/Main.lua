@@ -241,10 +241,10 @@ local function replayHeading(row,index,count)
     end
     if type(index)=="string" then
         return string.format("Replay · %s   +%.1fs   %s   %s   %s",L.highlightsReplay[index],
-            row.time,row.mode,row.spell,L[row.reason] or L.UNKNOWN)
+            row.time,ns.ReportModeLabel(row.mode),row.spell,L[row.reason] or L.UNKNOWN)
     end
     return string.format("%s %d/%d   +%.1fs   %s   %s   %s",L.REPLAY,index,count,
-        row.time,row.mode,row.spell,L[row.reason] or L.UNKNOWN)
+        row.time,ns.ReportModeLabel(row.mode),row.spell,L[row.reason] or L.UNKNOWN)
 end
 
 function ns.ReplayCommand(arg)
@@ -811,7 +811,7 @@ function ns.TacticsReport()
     local live=not (queued or refreshBook or ns.practice or ns.replayStep or ns.db.unlocked)
     if live and displayed and displayed.threatWarning then print(L.aggro) end
     if live and displayed and displayed.boss then print(displayed.boss.name.."   "..(displayed.mechanic or displayed.boss.hint)) end
-    if live and displayed and displayed.packReserve then print("Save burst if the longer dungeon pack follows again.") end
+    if live and displayed and displayed.packReserve then print("Save burst if the next dungeon pull is longer again.") end
     if live and displayed and displayed.saveForNext then print(ns.L.longerNext) end
     ns.PrintTactics(live and displayed or nil)
     ns.PrintBuild(live and displayed or nil)
@@ -867,7 +867,7 @@ function ns.Why()
             why=why..string.format(L.adaptTime,s.lifetime)
         end
         if s.holdBurst and (lastReason=="BUILD" or lastReason=="SPEND" or lastReason=="WAIT") then why=why..(s.saveForNext and (' '..L.longerNext) or s.personalHold and L.learnedHold or L.burstHold) end
-        if s.packReserve then why=why.." The next pack has repeatedly taken longer." end
+        if s.packReserve then why=why.." The next pull has repeatedly taken longer." end
         if s.mechanic then why=why.." "..s.mechanic end
         if s.crescendoReason then why=why.." "..s.crescendoReason
         elseif s.playbookReason then why=why.." "..s.playbookReason end

@@ -15,7 +15,8 @@ local defaults = {
 local combatOptions = {adaptive=true,autoFinish=true,opener=true,bossStrategy=true, packStrategy=true, levelStrategy=true, levelDirect=true, strategy=true, enabled=true, preset=true, cleave=true, fight=true, burst=true, dagger=true,
                   threshold=true, blade=true, rush=true, cold=true, margin=true, kick=true, kickPredict=true}
 local sections = {
-    {"rotation","enabled","setup","preset","autoMode","flank","ccguard","strategy","bossStrategy","packStrategy","levelStrategy","levelDirect","adaptive","autoFinish","goal","opener","fight","cleave","dagger","threshold","margin"},
+    {"home","enabled","setup","preset","fight","autoMode"},
+    {"rotation","flank","ccguard","strategy","bossStrategy","packStrategy","levelStrategy","levelDirect","adaptive","autoFinish","goal","opener","cleave","dagger","threshold","margin"},
     {"cooldowns","burst","blade","rush","cold","kick","kickPredict","levelKick","healSound","survival","utility","poisonReminder"},
     {"appearance","layoutMode","style","size","scale","resources","motion","smooth","highlights","marker","timers","urgency","keyhints","prediction","warning","contrast","opacity","idleopacity","unlocked"},
     {"diagnostics","assist","summary","coach","saveHistory","simRecord","trainer"},
@@ -235,24 +236,26 @@ function ns.RegisterOptions()
     if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterProxySetting
             and Settings.CreateCheckbox and Settings.RegisterAddOnCategory) then return end
     category = Settings.RegisterVerticalLayoutCategory("Sinister Tempo")
+    local owners={}
     for index, section in ipairs(sections) do
         local owner = category
         if index > 1 and Settings.RegisterVerticalLayoutSubcategory then
             owner = Settings.RegisterVerticalLayoutSubcategory(category,L[section[1]]) or category
         end
+        owners[section[1]]=owner
         for i=2,#section do control(owner,section[i]) end
     end
     if ns.EncoreCommand then
-        local opt=Settings.RegisterProxySetting(category,addonName.."_encore","boolean","Encore personal tie-breaks",false,
+        local opt=Settings.RegisterProxySetting(owners.diagnostics,addonName.."_encore","boolean","Encore personal tie-breaks",false,
             function() return ns.db.playbook and ns.db.playbook.encore==true or false end,
             function(value) if not InCombatLockdown() then ns.EncoreCommand(value and "on" or "off") end end)
-        Settings.CreateCheckbox(category,opt,"Enables Playbook recording. Disabling keeps recording. Use /stempo playbook off to stop.")
+        Settings.CreateCheckbox(owners.diagnostics,opt,"Enables Playbook recording. Disabling keeps recording. Use /stempo playbook off to stop.")
     end
     if ns.DeckCommand then
-        local opt=Settings.RegisterProxySetting(category,addonName.."_contextHUD","boolean","Cadence contextual HUD",false,
+        local opt=Settings.RegisterProxySetting(owners.appearance,addonName.."_contextHUD","boolean","Cadence contextual HUD",false,
             function() return ns.db.contextHUD end,
             function(value) ns.DeckCommand("cockpit",value and "on" or "off") end)
-        Settings.CreateCheckbox(category,opt,"Fit the forecast to the available screen width and show contextual warnings.")
+        Settings.CreateCheckbox(owners.appearance,opt,"Fit the forecast to the available screen width and show contextual warnings.")
     end
     Settings.RegisterAddOnCategory(category)
 end
@@ -339,7 +342,7 @@ local function help()
     say(L.goalHelp)
     say(L.instinctHelp)
     say(L.momentumHelp)
-    say(L.preset .. "   /stempo boss   /stempo pack   /stempo resume")
+    say(L.preset .. "   " .. L.boss .. " / " .. L.pack .. " / " .. L[ns.db.fight] .. "   /stempo boss   /stempo pack   /stempo resume")
     say(L.HELP_MODE .. "   /stempo st/cleave   short/long/level   burst on/off   dagger on/off")
     say(L.HELP_UI .. "   /stempo on/off   unlock/lock   size 32–100   pos X Y   reset")
     say(L.HELP_TOOLS .. "   /stempo options   status   restrictions   recap   resources on/off   assist on/off")
@@ -669,7 +672,10 @@ local function slash(input)
         if key=="strategy" or choices[key]==priorities then
             return say(L[key].."   "..L["strategy_"..value].."   Active   "..L["strategy_"..ns.RotationConfig().strategy])
         end
-        if choices[key] then return say(L[key] .. "  " .. L[value]) end
+        if choices[key] then
+            local label=key=="preset" and value=="normal" and ns.db.fight or value
+            return say(L[key] .. "  " .. L[label])
+        end
         say(L[key] .. "  " .. (type(value) == "number" and tostring(value) or (value and L.ON or L.OFF)))
     end
 end
@@ -678,7 +684,7 @@ ns.Command=slash
 
 -- WoW loads Bindings.xml separately. Never assign or overwrite a key.
 BINDING_NAME_SINISTERTEMPO_BOSS = "Boss preset"
-BINDING_NAME_SINISTERTEMPO_PACK = "Pack preset"
+BINDING_NAME_SINISTERTEMPO_PACK = L.pack .. " preset"
 BINDING_NAME_SINISTERTEMPO_RESUME = "Resume normal rotation"
 BINDING_NAME_SINISTERTEMPO_HOLD = "Toggle major cooldown hold"
 BINDING_NAME_SINISTERTEMPO_PRACTICE = L.practiceBinding

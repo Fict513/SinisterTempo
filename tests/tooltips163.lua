@@ -26,7 +26,7 @@ local function tour(locale,full)
     local function inspect(p)
         local page=p.page or "quick"
         for k,b in pairs(p.controls) do hover(b,page.."/"..k) end
-        for k,b in pairs(p.tabs or {}) do hover(b,"tab/"..k) end
+        for k,b in pairs(p.tabs or {}) do if b:IsVisible() then hover(b,"tab/"..k) end end
         for j=p.pool.button.used+1,#p.pool.button do
             local b=p.pool.button[j]
             assert(not b:IsShown() and not b.action and not b.hint and not b.hintTitle and not b.hintDetail)
@@ -34,6 +34,11 @@ local function tour(locale,full)
         local box=p.nameBox or p.box
         if box and box:IsVisible() then hover(box,page.."/box") end
     end
+    ns.OpenPanel()
+    inspect(ns.panel)
+    w.click(ns.panel.controls.pack)
+    inspect(ns.panel)
+    w.click(ns.panel.controls.resume)
     ns.ToggleQuick()
     inspect(ns.quick)
     hover(ns.quick.controls.panel,"quick",true)
@@ -148,4 +153,4 @@ local function tour(locale,full)
     assert(w.protectedOps+w.forbiddenCalls==0)
 end
 for _,locale in ipairs({"enUS","frFR","deDE","nbNO"}) do tour(locale,locale=="enUS") end
-print("Interface help passed "..total.." hover checks across Quick settings, eight tabs and 54 Studio pages in four locales.")
+print("Interface help passed "..total.." hover checks across simple and Quick settings, eight tabs and 54 Studio pages in four locales.")

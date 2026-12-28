@@ -30,7 +30,7 @@ local function session(p)
         local function ratio(value,read)
             return read>0 and fmt("%.1f%%",100*value/read) or "—"
         end
-        row(199+i*24,{tostring(count-i+1),f.mixed and "Mixed" or f.mode,fmt("%.1fs",r.duration),
+        row(199+i*24,{tostring(count-i+1),f.mixed and "Mixed" or ns.ReportModeLabel(f.mode),fmt("%.1fs",r.duration),
             ratio(r.slice,r.sliceSeen),ratio(r.capped,r.energySeen),fmt("%.1fs",r.pool)},i==1 and "gold" or "white")
     end
     text(p,185,457,505,"Percentages use readable time. A dash means unavailable.","muted",13)
@@ -46,12 +46,15 @@ end
 
 function ui.pages.insights(p)
     local filter=p.reportFilter or ""
+    local x=185
     for i,key in ipairs({"","level","boss","pack","session"}) do
-        local title=({"Current","Leveling","Boss","Pack","Session"})[i]
-        button(p,"filter"..title,185+102*(i-1),125,97,title,function()
+        local id=({"Current","Leveling","Boss","Pack","Session"})[i]
+        local width=key=="pack" and 145 or 85
+        button(p,"filter"..id,x,125,width,ns.ReportModeLabel(id),function()
             p.reportFilter=key
             ns.RefreshPanel()
         end,key==filter)
+        x=x+width+5
     end
     if filter=="session" then return session(p) end
     local d=ns.InsightData(filter)
@@ -62,7 +65,7 @@ function ui.pages.insights(p)
         return
     end
     local b,cfg=d.sample,d.setup
-    text(p,185,167,505,d.mode.."   ·   "..d.summary,"gold",15)
+    text(p,185,167,505,ns.ReportModeLabel(d.mode).."   ·   "..d.summary,"gold",15)
     metric(p,201,"Energy capped",b.rate,"point")
     metric(p,228,"Previous average",d.prior,"muted")
     local delta=d.delta
@@ -144,7 +147,7 @@ function ui.pages.replay(p)
         if row.dropTime then time=time..fmt("   Drop +%.1fs",row.dropTime) end
         text(p,185,332,505,row.spell.."   ·   "..(L[row.reason] or L.UNKNOWN).."   ·   "..time,"gold",15)
         local energy=row.energy and fmt("%.0f",row.energy) or "—"
-        text(p,185,355,505,fmt("%s    %s CP    %s Energy    %s",row.mode,row.points or "—",energy,
+        text(p,185,355,505,fmt("%s    %s CP    %s Energy    %s",ns.ReportModeLabel(row.mode),row.points or "—",energy,
             L["strategy_"..(row.strategy or "balanced")]),"muted",13)
         text(p,185,380,505,ns.DecisionText(row.key,row.reason,row.detail),nil,14,52)
     elseif not ns.db.enabled or ns.db.unlocked then

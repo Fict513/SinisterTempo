@@ -203,11 +203,12 @@ function ui.cycleHint(key,values)
     local value=nextOption(key,values)
     if not value then return ns.L[key.."Tip"] end
     local id=(key=="strategy" or key:match("Strategy$")) and "strategy_"..value or value
-    local detail=ns.L.controlHelp.detail.nextValue:format(ns.L[id] or value)
+    local nextLabel=ns.L[id] or value
+    local detail=ns.L.controlHelp.detail.nextValue:format(nextLabel)
     local current=(key=="strategy" or key:match("Strategy$")) and "strategy_"..ns.db[key] or ns.db[key]
     local meaning=ns.L[current.."Tip"]
     local scope=ns.L[key.."Tip"]
-    return meaning and scope.." "..meaning or scope,detail
+    return meaning and scope.." "..meaning or scope,detail,nextLabel
 end
 function ui.activeMode()
     return ns.db.preset=="normal" and ns.db.fight or ns.db.preset
@@ -230,6 +231,18 @@ function ui.kick()
             or db.kickPredict and "kick off" or "kick heals"
     end
     return ns.KickMode(db),not db.kick and "kick ready" or db.kickPredict and "kick off" or "kick predictive"
+end
+-- Display names may change, but preset values and macro commands are stable.
+function ui.encounter(p,key,x,y,width,height)
+    local L,db=ns.L,ns.db
+    local active=db.preset==key
+    if key=="normal" then
+        -- Keep the return destination visible even during a preset or Auto override.
+        local name=L[db.fight]
+        local hint=active and L.homeUI.currentTip or L.homeUI.resumeTip
+        return ui.button(p,"resume",x,y,width,name,"resume",active,nil,hint:format(name),height)
+    end
+    return ui.button(p,key,x,y,width,L[key],key,active,nil,L[key.."Tip"],height)
 end
 function ui.enabled(p,x,y,w)
     local on=ns.db.enabled

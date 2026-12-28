@@ -3,6 +3,12 @@ local current, history, byMode, starts = nil, {}, {}, {}
 local recent = {}
 local modes = {"Boss", "Pack", "Leveling", "Normal"}
 
+-- Keep historical mode keys stable for saved baselines and fight comparisons.
+function ns.ReportModeLabel(mode)
+    if mode=="Pack" then return ns.L and ns.L.pack or "Multiple enemies" end
+    return mode
+end
+
 local function counters()
     return {duration=0, slice=0, sliceSeen=0, opening=0, initialCap=0, midCap=0, drops=0, prompted=0, capped=0, energySeen=0,
             pool=0, guide=0, client=0, rotation=0, peakPool=0, peakCap=0}
@@ -27,6 +33,7 @@ local function category(cfg, label)
         return "Normal"
     end
     if label == "Boss" or label == "Pack" then return label end
+    if label == ns.ReportModeLabel("Pack") then return "Pack" end
     return label:find("Leveling", 1, true) and "Leveling" or "Normal"
 end
 
@@ -416,7 +423,7 @@ function ns.RecapEnd(partial)
             byMode[mode] = byMode[mode] or counters()
             add(byMode[mode], part)
             add(total, part)
-            labels[#labels+1] = mode
+            labels[#labels+1] = ns.ReportModeLabel(mode)
         end
     end
     add(session, total)
@@ -427,7 +434,7 @@ function ns.RecapEnd(partial)
     end
     table.insert(history, 1, {total=total, startLabel=current.startLabel, mode=current.startMode,
         mixed=current.mixed, partial=partial or current.partial, setup=current.setup, decisions=current.decisions, events=current.events,
-        modes=#labels > 0 and table.concat(labels, "/") or current.mode})
+        modes=#labels > 0 and table.concat(labels, "/") or ns.ReportModeLabel(current.mode)})
     if #history > 10 then table.remove(history) end
     local last=history[1]
     last.interrupts=current.interrupts
@@ -686,15 +693,15 @@ end
 function ns.RecapPrint()
     if not completed() then return end
     local last = history[1]
-    print(format("Sinister Tempo - Last combat %.1fs   Starting mode %s", last.total.duration, last.startLabel))
+    print(format("Sinister Tempo - Last combat %.1fs   Starting mode %s", last.total.duration, ns.ReportModeLabel(last.startLabel)))
     report(last.total)
 end
 
 function ns.SessionPrint()
     if not completed() then return end
     print(format("Sinister Tempo - Session   Completed fights %d   %.1fs", fights, session.duration))
-    print(format("Fights by starting mode   Boss %d   Pack %d   Leveling %d   Normal %d",
-        starts.Boss or 0, starts.Pack or 0, starts.Leveling or 0, starts.Normal or 0))
+    print(format("Fights by starting mode   Boss %d   %s %d   Leveling %d   Normal %d",
+        starts.Boss or 0, ns.ReportModeLabel("Pack"), starts.Pack or 0, starts.Leveling or 0, starts.Normal or 0))
     report(session)
     if ns.SessionCoaching then ns.SessionCoaching() end
 end
@@ -718,7 +725,7 @@ function ns.ComparePrint()
     for _, mode in ipairs(modes) do
         local r = byMode[mode]
         if r then
-            print(format("%s   %.1fs   Fights started %d", mode, r.duration, starts[mode] or 0))
+            print(format("%s   %.1fs   Fights started %d", ns.ReportModeLabel(mode), r.duration, starts[mode] or 0))
             report(r)
         end
     end

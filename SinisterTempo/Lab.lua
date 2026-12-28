@@ -50,7 +50,7 @@ local function prepare(i,base)
     local problem
     local function field(name,value,lo,hi,whole)
         if valid(value,lo,hi,whole) then return value end
-        problem=problem or ("Invalid "..name)
+        problem=problem or ("Invalid "..(name=="pack" and "enemy count" or name))
         return lo
     end
     local function scenario(k,default,lo,hi,whole)

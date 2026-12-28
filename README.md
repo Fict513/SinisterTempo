@@ -2,23 +2,23 @@
 
 <img src="pictures/icon.png" alt="Sinister Tempo silver dagger on a purple clock" width="82">
 
-# Sinister Tempo 16.3.0 · Cadence
+# Sinister Tempo 16.4.0 · Cadence
 
 **A leveling and combat guide for Rogues in WoW Forever**
 
-[**⬇ Download the addon ZIP**](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-WoW-Forever.zip) · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.3.0) · [Detailed guide](GUIDE.md)
+[**⬇ Download the addon ZIP**](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-WoW-Forever.zip) · [Release notes](https://github.com/Fict513/SinisterTempo/releases/tag/v16.4.0) · [Detailed guide](GUIDE.md)
 
 </div>
 
 Sinister Tempo shows **one main icon** to help you decide what to press next. It checks your Energy, combo points and learned abilities. You choose the target and press every key yourself.
 
-**New in 16.3.0** · Open `/stempo panel` and hover over a control to learn what it does before clicking. [See an example](pictures/interface-help.png) or [download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-Help.html) and open it in your browser.
+**New in 16.4.0** · The first button shows your saved fight type. Choose **Boss** or **Multiple enemies** for the next pull, then click **Leveling**, **Short fights** or **Long fights** to return. [See Quick settings](pictures/quick.png) or [download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-Help.html) and open it in your browser.
 
 ## 📦 Install in three steps
 
-1. **Close WoW** and [download SinisterTempo-16.3.0-WoW-Forever.zip](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-WoW-Forever.zip). Skip GitHub’s automatic **Source code** downloads.
+1. **Close WoW** and [download SinisterTempo-16.4.0-WoW-Forever.zip](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-WoW-Forever.zip). Skip GitHub’s automatic **Source code** downloads.
 2. **Extract the ZIP** and copy the **SinisterTempo** folder into `World of Warcraft\_forever_\Interface\AddOns\`. If updating, move your old SinisterTempo folder outside AddOns first. Keep your **WTF** folder for your settings.
-3. **Start WoW Forever**. At character selection, open **AddOns**, enable **Sinister Tempo** and log in on your Rogue. Type `/stempo check` in chat and look for **Sinister Tempo 16.3.0**.
+3. **Start WoW Forever**. At character selection, open **AddOns**, enable **Sinister Tempo** and log in on your Rogue. Type `/stempo check` in chat and look for **Sinister Tempo 16.4.0**.
 
 <details>
 <summary>📂 Can’t find the addon in the list?</summary>
@@ -57,7 +57,7 @@ If there’s a second **SinisterTempo** folder inside the first, move the inner 
 
 ## 🎯 Read the icon in your first fight
 
-Click the **purple dagger** on the minimap or type `/stempo panel`. Keep **Balanced** selected. Click **Unlock**, drag the preview where you want it, then click **Lock**.
+Left-click the **purple dagger** on the minimap or type `/stempo panel`. Click **Move icon**, drag the preview into position and click **Lock icon**. For rotation and cooldown controls, choose **Advanced settings**.
 
 Target a living enemy and move into melee range. The icon normally hides when you have no valid target.
 
@@ -67,9 +67,9 @@ Target a living enemy and move into melee range. The icon normally hides when yo
 | **Wait · Energy** | Let Energy recover and check the icon again. |
 | **Finish** | Spend combo points on the pictured finisher, such as Eviscerate. |
 
-<img src="pictures/overview.png" alt="Overview with Leveling and Balanced selected. Unlock sits below the preview, combo points and Energy bar." width="720">
+<img src="pictures/overview.png" alt="Simple settings with Leveling selected, Boss and Multiple enemies beside it, and Move icon below." width="720">
 
-*These previews use the addon’s own layout with example values and a substitute font. The purple dagger stands in for a spell icon. WoW shows the ability you’ve learned.*
+*These previews use the addon’s own layout with example values and a substitute font. In-game spell icons come from WoW.*
 
 ## Position, crowd control and utility
 
@@ -103,7 +103,7 @@ Use **`/stempo auto status`** to see the current reading. Use **`/stempo auto of
 
 <img src="pictures/automatic.png" alt="Simulated two-enemy pull with a Blade Flurry recommendation" width="840">
 
-Auto needs the Normal preset, Adaptive planning and a Long or Leveling fight. Manual Boss, Pack and cooldown holds take priority. Turn on enemy nameplates so the addon can check nearby threats. [Full instructions and limits](GUIDE.md#automatic-fight-advice)
+Auto needs the Normal preset, Adaptive planning and a Long or Leveling fight. Manual Boss, Multiple enemies and cooldown holds take priority. Turn on enemy nameplates so the addon can check nearby threats. [Full instructions and limits](GUIDE.md#automatic-fight-advice)
 
 </details>
 
@@ -153,11 +153,11 @@ Open `/stempo cockpit` to change the display. **Advanced** can show up to four p
 
 ## 🔧 Help and compatibility
 
-**WoW Forever · Interface 16001 · Combat Rogue PvE · Prerelease.** The 16.3.0 ZIP passed 466 offline Lua suites. The offline benchmark with Auto off measured 29.92 µs per update against a 25 µs target. Live performance and leveling gains remain unverified.
+**WoW Forever · Interface 16001 · Combat Rogue PvE · Prerelease.** The 16.4.0 ZIP passed 467 offline Lua suites. The offline benchmark with Auto off measured 29.92 µs per update against a 25 µs target. Live performance and leveling gains remain unverified.
 
 [Detailed guide](GUIDE.md) · [Changelog](CHANGELOG.md) · [Encounter reference](ENCOUNTERS.md) · [Report a problem](https://github.com/Fict513/SinisterTempo/issues/new)
 
 If you report a problem, include the version and build from `/stempo check`, the steps that triggered it and any Lua error. Remove personal details first. The older `/trg` shortcut still works.
 
 
-**ZIP SHA-256** `1642A0B5E341D02E46822E1E99A282384E72433E520436F3FBE4E3464A23C483`
+**ZIP SHA-256** `8D777B3332895AE616DBB7ED27BE6783F1664120DF80BF45779F56D441FC91C1`

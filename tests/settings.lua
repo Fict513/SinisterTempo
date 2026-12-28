@@ -199,6 +199,13 @@ eq(owners.SinisterTempo_kick,children["Cooldowns and interrupts"])
 eq(owners.SinisterTempo_size,children.Appearance)
 eq(owners.SinisterTempo_summary,children.Diagnostics)
 eq(owners.SinisterTempo_setup,category)
+local rootCount=0
+for _,cat in pairs(owners) do if cat==category then rootCount=rootCount+1 end end
+eq(rootCount,5)
+for _,k in ipairs({"preset","enabled","autoMode","fight"}) do eq(owners["SinisterTempo_"..k],category) end
+for _,k in ipairs({"strategy","packStrategy","flank","ccguard","cleave","margin"}) do
+    eq(owners["SinisterTempo_"..k],children.Rotation)
+end
 eq(registry.SinisterTempo_norwegian, nil)
 eq(opened, 17)
 registry.SinisterTempo_cleave:SetValue(true)

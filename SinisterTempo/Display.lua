@@ -910,7 +910,7 @@ function ns.RenderReplay(row,index,count)
     staticResources(row)
     local heading=type(index)=="string" and ("Replay · "..(row.dropIndex and ("Before drop "..row.dropIndex) or L.highlightsReplay[index]))
         or string.format("Replay %d/%d · %s",index,count,L[row.reason])
-    local footer=string.format("+%.1fs · %s",row.time,row.mode)
+    local footer=string.format("+%.1fs · %s",row.time,ns.ReportModeLabel(row.mode))
     if type(index)=="string" then footer=footer.." · "..L[row.reason] end
     if row.delay then footer=footer..string.format(" · Cast +%.2fs",row.delay) end
     paint(row.texture,row.reason,heading,row.spell,footer,row.detail=="HEAL" and row.reason=="INTERRUPT")

@@ -1,5 +1,6 @@
 local _, ns = ...
 local fmt = string.format
+local modeLabel = ns.ReportModeLabel
 
 -- Thresholds are heuristics for reviewing visible advice. Timing changes
 -- require the pattern on separate comparable pulls, including the latest.
@@ -94,12 +95,12 @@ local function moment(row)
     local at=fmt("+%.1fs",row.at)
     local shown=row.spell and (row.spell.." ("..(ns.L[row.reason] or row.reason)..")") or "unknown"
     if row.kind=="first" then
-        print(fmt("%s   %s   First observed Slice and Dice",at,row.mode))
+        print(fmt("%s   %s   First observed Slice and Dice",at,modeLabel(row.mode)))
     elseif row.kind=="drop" then
-        print(fmt("%s   %s   Slice and Dice dropped   Previous suggestion   %s   /stempo replay drop %d",at,row.mode,shown,row.index))
+        print(fmt("%s   %s   Slice and Dice dropped   Previous suggestion   %s   /stempo replay drop %d",at,modeLabel(row.mode),shown,row.index))
     else
         local label=row.kind=="cap" and "Energy capped" or "Pool Energy"
-        print(fmt("%s to +%.1fs   %s   %s   At start   %s",at,row.at+row.seconds,row.mode,label,shown))
+        print(fmt("%s to +%.1fs   %s   %s   At start   %s",at,row.at+row.seconds,modeLabel(row.mode),label,shown))
     end
 end
 
@@ -185,7 +186,7 @@ function ns.Decisions()
     if not entries or #entries == 0 then return print("Sinister Tempo - No recent combat suggestions.") end
     print("Sinister Tempo - Suggestions in " .. (active and "current" or "last") .. " combat   Seconds from start")
     for _, row in ipairs(entries) do
-        print(fmt("+%.1fs   %s   %s   %s   %s", row.time,row.mode,row.spell,ns.L[row.reason] or row.reason,
+        print(fmt("+%.1fs   %s   %s   %s   %s", row.time,modeLabel(row.mode),row.spell,ns.L[row.reason] or row.reason,
             ns.DecisionText(row.key,row.reason,row.detail)))
     end
 end
@@ -322,7 +323,7 @@ function ns.HistoryCommand(arg)
         for i,r in ipairs(list) do
             local snd=r.sliceSeen>0 and fmt("%.1f%%",100*r.slice/r.sliceSeen) or "unknown"
             local cap=r.energySeen>0 and fmt("%.1f%%",100*r.capped/r.energySeen) or "unknown"
-            print(fmt("#%d   %s   %s   %.1fs   SnD %s   Capped %s",i,r.mode,ns.SetupLabel(r),r.duration,snd,cap))
+            print(fmt("#%d   %s   %s   %.1fs   SnD %s   Capped %s",i,modeLabel(r.mode),ns.SetupLabel(r),r.duration,snd,cap))
         end
         return
     end
@@ -515,7 +516,7 @@ function ns.SessionCoaching()
     local ranked=opportunities(insightSample(group,short,1,count),short,group)
     for i=1,math.min(3,#ranked) do
         local row=ranked[i]
-        print(fmt(L.sessionFocus,fight.mode,row.topic.name,row.hits,row.eligible,row.topic.action))
+        print(fmt(L.sessionFocus,modeLabel(fight.mode),row.topic.name,row.hits,row.eligible,row.topic.action))
     end
 end
 
@@ -551,7 +552,7 @@ function ns.InsightData(arg)
     else
         action="No recurring issue in the readable fights."
     end
-    local title=fmt("Combat Rogue · %s",fight.mode)
+    local title=fmt("Combat Rogue · %s",modeLabel(fight.mode))
     local seconds=math.floor(b.time+0.5)
     local summary=fmt("%d comparable %s · %dm %02ds",b.count,b.count==1 and "fight" or "fights",
         math.floor(seconds/60),seconds%60)
@@ -682,7 +683,7 @@ local function printTuning(fight,onlyTrial)
     if onlyTrial and not trial then return end
     if not fight then return print("Sinister Tempo   "..reason) end
     section("PERSONAL TUNING")
-    print(fight.mode.."   "..ns.SetupLabel(fight.setup))
+    print(modeLabel(fight.mode).."   "..ns.SetupLabel(fight.setup))
     if evidence then print(evidence) end
     print(reason)
     if trial then
@@ -797,7 +798,7 @@ function ns.Focus()
     local fight=comparable(true)
     if not fight then return end
     local rows=ns.MatchingFights(fight,5,30,true)
-    print(fmt("Sinister Tempo · Combat Focus   %s   %s",fight.mode,ns.SetupLabel(fight.setup)))
+    print(fmt("Sinister Tempo · Combat Focus   %s   %s",modeLabel(fight.mode),ns.SetupLabel(fight.setup)))
     print(fmt("%d matching %s within 20%% of %.1fs. Each metric needs 30s and 80%% readable time.",
         #rows,#rows==1 and "fight" or "fights",fight.total.duration))
     if not fight.setup.encounter then print("Use /stempo encounter NAME to group similar pulls.") end
@@ -893,7 +894,7 @@ function ns.FightAnalysis()
     end
     local groups=ns.StrategyGroups(f)
     print(fmt("%s · %s   Same setup except strategy, within 20%% of %.1fs. Rates use readable time.",
-        f.mode,f.setup.encounter or "Untagged",f.total.duration))
+        modeLabel(f.mode),f.setup.encounter or "Untagged",f.total.duration))
     if not f.setup.encounter then print("Untagged pulls may differ. Use /stempo encounter NAME to match encounters.") end
     for _,key in ipairs({"balanced","cleave","finish"}) do
         local rows=groups[key] or {}
@@ -964,7 +965,7 @@ function ns.Trends(limit,weighted,minimum,records)
     local lo,hi=rows[1].duration,rows[1].duration
     for _,r in ipairs(rows) do lo,hi=math.min(lo,r.duration),math.max(hi,r.duration) end
     print(fmt("Sinister Tempo - %s   Matching fights %d/%d   Margin %.1fs%s",
-        fight.mode,#rows,limit,fight.setup.margin,minimum and fmt("   Minimum %ds",minimum) or ""))
+        modeLabel(fight.mode),#rows,limit,fight.setup.margin,minimum and fmt("   Minimum %ds",minimum) or ""))
     print(ns.SetupLabel(fight.setup)..(fight.restored and "   Saved setup" or ""))
     durationNote(lo,hi)
     if records then
@@ -1026,7 +1027,7 @@ local function listNames(refs)
             local name=names[j]
             local ref=refs[name]
             local mode=valid(ref) and ref.version==2 and ref.mode or "invalid"
-            line[#line+1]=name.." ("..mode..")"
+            line[#line+1]=name.." ("..modeLabel(mode)..")"
         end
         print("Sinister Tempo   "..table.concat(line,", "))
     end
@@ -1072,7 +1073,7 @@ function ns.Baseline(arg)
     fight.saved[name]=ref
     local suffix=name~="" and (" "..name) or ""
     print(fmt("Sinister Tempo - %s %s baseline   %.1fs   Use /stempo benchmark%s after another fight.",
-        prior and "Replaced" or "Saved",id,ref.duration,suffix))
+        prior and "Replaced" or "Saved",name=="" and modeLabel(id) or id,ref.duration,suffix))
 end
 
 local function compare(label, before, n, after, m, first, last)
@@ -1121,7 +1122,7 @@ function ns.CompareSetups(arg)
     if ns.SameSetup(saved,recent) then
         return print("Sinister Tempo - Same setup. Use /stempo benchmark "..a.." after another fight.")
     end
-    print(fmt("Sinister Tempo - %s setup comparison   Margin %.1fs",saved.mode,saved.margin))
+    print(fmt("Sinister Tempo - %s setup comparison   Margin %.1fs",modeLabel(saved.mode),saved.margin))
     print(fmt("%s   %s   %.1fs",a,ns.SetupLabel(saved),saved.duration))
     print(fmt("%s   %s   %.1fs",b,ns.SetupLabel(recent),recent.duration))
     showMetrics(saved,recent)
@@ -1135,21 +1136,21 @@ function ns.Benchmark(name)
     if name=="" then refs,id=ns.db.baselines,fight.mode else refs,id=named(),name end
     local saved = type(refs)=="table" and refs[id]
     if not valid(saved) or (name~="" and saved.version~=2) then
-        return print("Sinister Tempo - No valid " .. id .. " baseline. Use /stempo baseline after a representative fight.")
+        return print("Sinister Tempo - No valid " .. (name=="" and modeLabel(id) or id) .. " baseline. Use /stempo baseline after a representative fight.")
     end
     if fight.saved and saved==fight.saved[name] then
         return print("Sinister Tempo - Complete another fight to compare with this baseline.")
     end
     local recent = reference(fight)
     if saved.version==2 and saved.mode~=recent.mode then
-        return print(fmt("Sinister Tempo - Baseline mode %s differs from %s.",saved.mode,recent.mode))
+        return print(fmt("Sinister Tempo - Baseline mode %s differs from %s.",modeLabel(saved.mode),modeLabel(recent.mode)))
     end
     if saved.encounter~=recent.encounter then return print("Sinister Tempo - Baseline encounter differs.") end
     if not ns.SameSetup(saved,recent) then
         return print("Sinister Tempo - Baseline setup differs. Match rotation and cooldown preferences or save a new baseline.")
     end
     if saved.version==1 then print("Older baseline   Only fight type, builder, cleave and Burst were recorded.") end
-    local title=name~="" and (fight.mode.." / "..name) or fight.mode
+    local title=modeLabel(fight.mode)..(name~="" and (" / "..name) or "")
     print(fmt("Sinister Tempo - %s   Baseline %.1fs to latest %.1fs   Margin %.1fs to %.1fs",
         title,saved.duration,recent.duration,saved.margin,recent.margin))
     print(ns.SetupLabel(recent))

@@ -142,7 +142,7 @@ function ns.PrintHealth(s, pending, shownKey)
     if cfg.kick and not known.kick then note("Kick reminders enabled, but Kick was not detected.") end
     if cfg.burstOnly then note("Adrenaline Rush and Cold Blood held. Use /stempo hold off to release.")
     elseif cfg.held then note("Major cooldowns held. Use /stempo hold off to release.") end
-    if cfg.preset=="pack" and not ns.db.blade then note("Pack selected with Blade Flurry disabled.") end
+    if cfg.preset=="pack" and not ns.db.blade then note(ns.L.pack.." selected with Blade Flurry disabled.") end
     if ns.BladeAllowed(cfg) and not known.blade then note("Blade Flurry not detected.") end
     if cfg.preset=="normal" and not cfg.cleave and cfg.burst and cfg.blade then
         note("Burst permits Blade Flurry on single targets. Use Boss to exclude it.")

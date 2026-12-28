@@ -323,7 +323,7 @@ function ns.ApexPages(pages,tile)
             nav(p,"demo","Practice data",1,"lab demo")
             return
         end
-        text(p,24,149,657,fmt("Pack %d    Pulls %d    %.0f HP each    %.0f Energy    %d CP    %.0f%% avoid",
+        text(p,24,149,657,fmt("Enemies %d    Pulls %d    %.0f HP each    %.0f Energy    %d CP    %.0f%% avoid",
             i.pack or 1,i.pulls or 1,i.hp,i.energy or 100,i.cp or 0,(i.avoid or .08)*100),"muted",13)
         local xs={32,151,304,393,492,588}
         local widths={113,145,81,90,90,84}

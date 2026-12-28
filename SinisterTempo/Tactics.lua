@@ -9,8 +9,8 @@ end
 local profiles={
     field={label="Outdoor",buffer=0},
     elite={label="Elite",buffer=.15},
-    party={label="Dungeon pack",buffer=.2},
-    raid={label="Raid pack",buffer=.2},
+    party={label="Dungeon enemies",buffer=.2},
+    raid={label="Raid enemies",buffer=.2},
     boss={label="World boss",buffer=.3,boss=true},
     dungeonBoss={label="Dungeon boss",buffer=.35,boss=true},
     raidBoss={label="Raid boss",buffer=.4,boss=true},
@@ -55,7 +55,7 @@ L.tacticsChain="Next pull   %.1fs expected recovery   %.0f Energy held for the n
 L.tacticsCast="Keep %.0f Energy for a possible cast. Kick only after a confirmed cue."
 L.tacticsCC="Nearby crowd control detected. Hold Blade Flurry until the area is clear."
 L.tacticsCleave="Second melee attacker confirmed. Check nearby control before cleaving."
-L.tacticsBlade="Single target or uncertain pack. Cleave permissions stay as configured."
+L.tacticsBlade="No second enemy confirmed. Cleave permissions stay as configured."
 L.tacticsSafe="Recovery first. Check your escape path and reserve Energy for control under pressure."
 L.tacticsOpen="Wait for Stealth before approaching if you intend to open from behind. Verify your position."
 L.tacticsReady="Pre-pull checks"

@@ -1,7 +1,9 @@
 local _,ns=...
 local ui,L=ns.ui,ns.L
 local text,rect,button,heading,toggle=ui.text,ui.rect,ui.button,ui.heading,ui.toggle
-local pages=ui.pages
+local pages,H=ui.pages,L.homeUI
+local homeWidth,homeHeight=504,312
+local fullWidth,fullHeight=720,500
 local spells={"evis","strike","slice","kick","blade","rush","cold","backstab","riposte","shank","cheap","garrote","ambush"}
 
 local function sample(p)
@@ -12,7 +14,8 @@ local function sample(p)
     rect(p,496,250,193,209,"ink")
     local chosen,reason,points,energy=ns.PreviewSample()
     if chosen then
-        local phase=L[reason].." · "..L[ui.activeMode()]
+        local mode=ui.activeMode()
+        local phase=mode=="pack" and L[reason] or L[reason].." · "..L[mode]
         if ns.db.unlocked then phase=reason=="TEST" and L.TEST or L.TEST.." · "..L[reason] end
         text(p,498,258,189,phase,ns.db.contrast and reason=="SPEND" and "blue" or "gold",14,24,"CENTER")
         rect(p,555,288,74,74,"amber")
@@ -34,8 +37,11 @@ end
 function pages.overview(p)
     local db,cfg,mode=ns.db,ns.RotationConfig(),ui.activeMode()
     heading(p,127,"Encounter")
+    local x=185
     for i,key in ipairs({"level","boss","pack","resume"}) do
-        button(p,key,185+(i-1)*128,167,119,L[key] or "Resume",key,mode==key,nil,L[key.."Tip"] or L.normalTip)
+        local w=({104,88,182,104})[i]
+        button(p,key,x,167,w,L[key] or H.resume,key,mode==key,nil,L[key.."Tip"] or L.normalTip)
+        x=x+w+9
     end
     local summary=mode=="pack" and ("Maintain Slice and Dice. Blade Flurry "..((cfg.blade and "allowed.") or "held or disabled."))
         or mode=="boss" and "Maintain Slice and Dice. Save Blade Flurry."
@@ -88,7 +94,7 @@ function pages.cooldowns(p)
     toggle(p,"survival",445,386,245,"Leveling survival")
     text(p,185,430,505,cfg.held and (cfg.burstOnly and "Rush and Cold Blood are on hold." or "All major cooldowns are on hold.")
         or cfg.kickHeals and "Heals saves Energy for Kick. Switch targets manually when a nearby healer is shown."
-        or "Boss saves Blade Flurry. Pack allows it when enabled. Hold clears on reload.", "muted",14,42)
+        or H.cooldowns, "muted",14,42)
 end
 
 function pages.appearance(p)
@@ -184,6 +190,44 @@ function pages.diagnostics(p)
     end
 end
 
+-- The compact view and the full panel share one movable window and one
+-- Escape target. Neither visiting a page nor going back changes the setup.
+function pages.home(p)
+    local db=ns.db
+    rect(p,0,0,homeWidth,homeHeight,"edge")
+    rect(p,1,1,homeWidth-2,homeHeight-2,"ink")
+    rect(p,4,4,homeWidth-8,54,"dark")
+    rect(p,4,58,homeWidth-8,1,"line")
+    ui.icon(p,15,11,40,"Interface\\AddOns\\SinisterTempo\\Media\\Badge.tga")
+    text(p,65,11,280,"Sinister Tempo","gold",21,40)
+    button(p,"close",454,15,32,"X",function() p:Hide() end,false,"gold")
+    text(p,24,75,300,H.encounter,"gold",16)
+    ui.encounter(p,"normal",24,108,130,38)
+    ui.encounter(p,"boss",162,108,120,38)
+    ui.encounter(p,"pack",290,108,190,38)
+    local description=H[db.preset]
+    if db.preset=="normal" then
+        if db.autoMode and db.adaptive and db.fight~="short" and not ns.RotationConfig().held then description=H.auto end
+        local hint,detail,nextFight=ui.cycleHint("fight",ns.choices.fight)
+        text(p,24,193,236,H.usual)
+        button(p,"fight",290,189,190,H.switchFight:format(nextFight),ui.cycle("fight",ns.choices.fight),false,nil,hint).hintDetail=detail
+    else
+        if db.preset=="pack" then
+            if not db.blade then description=H.bladeOff
+            elseif not ns.RotationConfig().blade then description=H.bladeHeld end
+        end
+        text(p,24,190,456,H.saved:format(L[db.fight]),"muted",14,30)
+    end
+    text(p,24,150,456,description,"muted",14,34)
+    rect(p,24,236,456,1,"line")
+    ui.enabled(p,24,256,140)
+    if db.enabled or db.unlocked then
+        button(p,"unlocked",172,256,128,db.unlocked and H.lock or H.move,db.unlocked and "lock" or "unlock")
+    end
+    button(p,"more",316,256,164,H.advanced,"panel overview",false,"gold",H.advancedTip)
+    if db.unlocked then text(p,24,289,456,H.drag,"gold",12,20,"CENTER") end
+end
+
 local function stopMove(p)
     if not p.dragging then return end
     p.dragging=nil
@@ -211,15 +255,20 @@ local function fit(p)
     if p.dragging then return end
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
     if not width or not height or width<=24 or height<=24 then return end
-    if width==p.lastWidth and height==p.lastHeight then return end
-    p.lastWidth,p.lastHeight=width,height
-    local scale=math.min(1,(width-24)/720,(height-24)/500)
+    local home=p.page=="home"
+    if width==p.lastWidth and height==p.lastHeight and p.compact==home then return end
+    local w,h=home and homeWidth or fullWidth,home and homeHeight or fullHeight
+    p.lastWidth,p.lastHeight,p.compact=width,height,home
+    p:SetSize(w,h)
+    p.art:SetShown(not home)
+    for _,tab in pairs(p.tabs) do tab:SetShown(not home) end
+    local scale=math.min(1,(width-24)/w,(height-24)/h)
     local x,y=ns.db.panelX,ns.db.panelY
-    if width>=1200 then scale=math.min(scale,(width/2-80)/720) end
+    if width>=1200 then scale=math.min(scale,(width/2-80)/w) end
     if not validOffset(x) or not validOffset(y) then
         x,y=0,0
         if width>=1200 then
-            x=(ns.db.x>=0 and -1 or 1)*(360*scale+66)
+            x=(ns.db.x>=0 and -1 or 1)*(w/2*scale+66)
         end
     end
     p:SetScale(scale)
@@ -227,10 +276,11 @@ local function fit(p)
     p:SetPoint("CENTER",UIParent,"CENTER",x/scale,y/scale)
 end
 local function create()
-    local p=ui.window("SinisterTempoPanel",720,500)
+    local p=ui.window("SinisterTempoPanel",fullWidth,fullHeight)
     p.tabs={}
     p.version=C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("SinisterTempo","Version")
     local art=p:CreateTexture(nil,"BACKGROUND")
+    p.art=art
     art:SetAllPoints(p)
     art:SetTexture("Interface\\AddOns\\SinisterTempo\\Media\\Panel.tga")
     p:SetMovable(true)
@@ -273,11 +323,17 @@ function ns.RefreshPanel()
     if ns.quick and ns.quick:IsShown() then ns.DrawQuick() end
     local p=ns.panel
     if not p or not p:IsShown() then return end
-    fit(p)
     ui.begin(p)
+    fit(p)
+    if p.page~="profiles" then p.nameBox:ClearFocus() p.nameBox:Hide() end
+    if p.compact then
+        pages.home(p)
+        return ui.finish(p)
+    end
     text(p,68,12,201,"Sinister Tempo","gold",22,40)
-    button(p,"dashboard",288,15,162,L.dashboard,"dashboard",false,"gold")
-    if p.version then text(p,510,21,137,p.version,"muted",13,24,"RIGHT") end
+    button(p,"simple",280,15,87,H.back,function() ns.OpenPanel() end,false,"muted",H.backTip)
+    button(p,"dashboard",376,15,154,L.dashboard,"dashboard",false,"gold")
+    if p.version then text(p,537,21,110,p.version,"muted",13,24,"RIGHT") end
     button(p,"close",667,15,32,"X",function() p:Hide() end,false,"gold")
     text(p,24,451,125,"WoW Forever","muted",13)
     for i,title in ipairs(L.panelTabs) do
@@ -286,7 +342,6 @@ function ns.RefreshPanel()
         if active then text(p,184,77,350,title,"white",22,36) end
     end
     ui.enabled(p,546,80,144)
-    if p.page~="profiles" then p.nameBox:ClearFocus() p.nameBox:Hide() end
     pages[p.page](p)
     ui.finish(p)
 end
@@ -298,7 +353,8 @@ function ns.OpenPanel(page)
     local p=ns.panel
     if p.reviewing and ns.replayStep and page~="replay" then ns.ReplayCommand("off") end
     if page=="reset" then ns.db.panelX,ns.db.panelY,p.lastWidth=nil,nil,nil end
-    p.page,p.pending,p.profileNotice=pages[page] and page or "overview",nil,nil
+    if page=="advanced" then page="overview" end
+    p.page,p.pending,p.profileNotice=pages[page] and page or "home",nil,nil
     if p.page=="insights" then p.reportFilter="" end
     p:Show()
     ns.RefreshPanel()

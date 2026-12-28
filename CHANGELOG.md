@@ -1,5 +1,21 @@
 # Sinister Tempo release notes
 
+## Sinister Tempo 16.4.0 · Simple settings
+
+[Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-WoW-Forever.zip) · [Illustrated setup](https://github.com/Fict513/SinisterTempo/blob/v16.4.0/README.md) · [Download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v16.4.0/SinisterTempo-16.4.0-Help.html)
+
+Open `/stempo panel` or left-click the minimap button. Your first button now shows **Leveling**, **Short fights** or **Long fights**. It keeps that name while you use **Boss** or **Multiple enemies**, so one click takes you back to your saved fight type. **Switch to** shows the next choice before you change it.
+
+- **Fewer controls.** The main panel has at most eight buttons. Right-click the minimap button for six quick controls. Hover over a control to see what it does.
+- **Multiple enemies** replaces the Pack label. Existing profiles, key bindings and `/stempo pack` macros keep working.
+- **Advanced settings** opens the full panel. Use **Back** to return. Direct commands such as `/stempo panel rotation` still work.
+
+Open the optional HTML preview in your browser to explore 71 example screens. Install only the SinisterTempo folder from the addon ZIP.
+
+**WoW Forever prerelease · Interface 16001.** The packaged addon passed 467 offline Lua suites, including 5,022 hover checks. The simulated combat benchmark measured 29.92 µs per update against a 25 µs target. Live gameplay remains unverified.
+
+**ZIP SHA-256** `8D777B3332895AE616DBB7ED27BE6783F1664120DF80BF45779F56D441FC91C1`
+
 ## Sinister Tempo 16.3.0 · Interface Help
 
 [Download the WoW Forever addon ZIP](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-WoW-Forever.zip) · [Illustrated setup](https://github.com/Fict513/SinisterTempo/blob/v16.3.0/README.md) · [Download the interactive preview](https://github.com/Fict513/SinisterTempo/releases/download/v16.3.0/SinisterTempo-16.3.0-Help.html)
